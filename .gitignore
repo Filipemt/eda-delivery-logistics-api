@@ -1,0 +1,44 @@
+HELP.md
+target/
+!**/src/main/**/target/
+!**/src/test/**/target/
+
+### Maven ###
+.mvn/wrapper/maven-wrapper.jar
+.flattened-pom.xml
+
+### STS ###
+.apt_generated
+.classpath
+.factorypath
+.project
+.settings
+.springBeans
+.sts4-cache
+
+### IntelliJ IDEA ###
+.idea/
+*.iws
+*.iml
+*.ipr
+
+### NetBeans ###
+/nbproject/private/
+/nbbuild/
+/dist/
+/nbdist/
+/.nb-gradle/
+build/
+
+### VS Code ###
+.vscode/
+
+### macOS ###
+.DS_Store
+
+### Infraestrutura (Docker) ###
+# PostgreSQL - volume montado em icompras-servicos/database
+icompras-servicos/database/data/
+
+# MinIO - volume montado em icompras-servicos/bucket
+icompras-servicos/bucket/docs/
