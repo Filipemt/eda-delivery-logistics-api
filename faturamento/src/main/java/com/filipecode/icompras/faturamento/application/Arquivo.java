@@ -1,4 +1,4 @@
-package com.filipecode.icompras.faturamento.application.port.out;
+package com.filipecode.icompras.faturamento.application;
 
 import java.io.InputStream;
 

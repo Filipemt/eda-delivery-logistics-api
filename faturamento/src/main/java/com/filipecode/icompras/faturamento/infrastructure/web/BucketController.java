@@ -1,7 +1,7 @@
 package com.filipecode.icompras.faturamento.infrastructure.web;
 
 import com.filipecode.icompras.faturamento.application.port.in.ArquivoUseCase;
-import com.filipecode.icompras.faturamento.application.port.out.Arquivo;
+import com.filipecode.icompras.faturamento.application.Arquivo;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;

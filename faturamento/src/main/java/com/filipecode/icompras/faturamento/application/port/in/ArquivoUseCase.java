@@ -1,6 +1,6 @@
 package com.filipecode.icompras.faturamento.application.port.in;
 
-import com.filipecode.icompras.faturamento.application.port.out.Arquivo;
+import com.filipecode.icompras.faturamento.application.Arquivo;
 
 public interface ArquivoUseCase {
 

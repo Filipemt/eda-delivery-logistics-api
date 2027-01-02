@@ -1,7 +1,7 @@
 package com.filipecode.icompras.faturamento.infrastructure.minio;
 
 import com.filipecode.icompras.faturamento.application.port.out.ArmazenamentoArquivos;
-import com.filipecode.icompras.faturamento.application.port.out.Arquivo;
+import com.filipecode.icompras.faturamento.application.Arquivo;
 import com.filipecode.icompras.faturamento.infrastructure.config.MinioProps;
 import io.minio.GetPresignedObjectUrlArgs;
 import io.minio.MinioClient;
