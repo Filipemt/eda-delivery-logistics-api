@@ -4,7 +4,7 @@
 
 API REST do cadastro de produtos. Base: `http://localhost:8081/produtos`. JSON na entrada e na saída. Sem autenticação ou autorização.
 
-Referências: `ProdutoController`, DTOs em `controller/dto` e `GlobalExceptionHandler`.
+Referências: `ProdutoController`, DTOs em `infrastructure/web/dto` e `GlobalExceptionHandler`.
 
 ### Resposta de produto (`ProdutoResponse`)
 
