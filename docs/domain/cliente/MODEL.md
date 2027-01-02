@@ -27,7 +27,7 @@ Uma entidade, `Cliente`: `codigo`, `nome`, `cpf`, `logradouro`, `numero`, `bairr
 | 7 | Atualização total substitui tudo | `PUT` | opcionais omitidos viram `null` | `Cliente#atualizarDados` |
 | 8 | Atualização parcial preserva omitidos | `PATCH` | só altera campos não nulos | `Cliente#atualizarDadosParciais` |
 | 9 | Tamanhos e e-mail | criação e atualizações | `400` | anotações `@Size` e `@Email` nos DTOs |
-| 10 | Pedido exige cliente ativo | criação de pedido | `404` de `clientes` vira erro de validação | `pedidos/.../validator/PedidoValidator.java#validarCliente` |
+| 10 | Pedido exige cliente ativo | criação de pedido | `404` de `clientes` vira erro de validação | `pedidos/.../application/PedidoValidator.java#validarCliente` |
 
 ## 5. Fluxos de negócio
 
@@ -76,7 +76,7 @@ Comportamentos atuais, sem juízo de qual deveria ser a regra.
 2. **`PATCH` aceita nome vazio ou em branco**, apesar de `PUT` e `POST` exigirem nome.
 3. **E-mail vazio (`""`) é aceito** e gravado como texto vazio.
 4. **44 dos 50 CPFs de exemplo da `V2` têm dígitos verificadores inválidos.** Um `PUT` que reenvie o CPF de um desses clientes é recusado com `400`.
-5. **Pedido de cliente excluído depois da criação:** pelo código, as consultas em `PedidoService#carregarDadosCliente` recebem `404` sem tratamento, afetando a consulta do pedido e o processamento do pagamento confirmado. *Inferido da leitura; não executado.*
+5. **Pedido de cliente excluído depois da criação:** pelo código, as consultas em `PedidoService#carregarDadosCliente` recebem `404` (`ClienteNaoEncontradoException`) sem tratamento, afetando a consulta do pedido e o processamento do pagamento confirmado. *Inferido da leitura; não executado.*
 6. **Criações simultâneas com o mesmo CPF:** a verificação é separada da gravação; a restrição `unique` impede a duplicata, mas a violação não é tratada pelo `GlobalExceptionHandler`. *Inferido da leitura; não executado.*
 7. **Dados pessoais** (CPF, endereço, e-mail, telefone) são expostos sem autenticação e copiados para o evento de pedido pago.
 

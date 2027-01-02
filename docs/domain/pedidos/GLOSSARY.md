@@ -8,17 +8,17 @@ Acompanha a compra de um cliente desde o registro até o envio: pagamento, nota 
 
 | Termo | Definição | Observações |
 |---|---|---|
-| Pedido | Compra de um cliente, com itens, total e status | Entidade `Pedido`, tabela `pedidos` |
-| Item do pedido | Produto, quantidade e valor unitário dentro de um pedido | Entidade `ItemPedido`, tabela `item_pedido` |
+| Pedido | Compra de um cliente, com itens, total e status | Agregado `Pedido`, tabela `pedidos` |
+| Item do pedido | Produto, quantidade e valor unitário dentro de um pedido | `ItemPedido`, tabela `item_pedido` |
 | Código | Identificador numérico do pedido, gerado pelo banco | Liga os eventos entre os serviços |
-| Total | Valor absoluto da soma de valor unitário × quantidade | Calculado na criação (`PedidoMapper`) |
+| Total | Valor absoluto da soma de valor unitário × quantidade | Calculado na criação (`Pedido#criar`) |
 | Valor unitário | Preço do item informado por quem cria o pedido | Não vem do cadastro de produtos |
 | Status | Estado atual do pedido | `StatusPedido` |
 | Observações | Texto livre sobre o pagamento | Gravado na recusa e no novo pagamento |
 | Dados de pagamento | Texto (`dados`/`dadosCartao`) e tipo | Não são gravados nem usados |
 | Tipo de pagamento | `DEBIT`, `CREDIT` ou `PIX` | `TipoPagamento` |
 | Chave de pagamento | `UUID` que identifica a solicitação de pagamento | Gerada por um stub; conferida no callback |
-| Serviço bancário | Quem processaria o pagamento | Não existe: `ServicoBancarioClient` é um stub |
+| Serviço bancário | Quem processaria o pagamento | Não existe: `ServicoBancarioClient` é um stub (porta `PagamentoGateway`) |
 | Callback de pagamento | Chamada que informa aprovação ou recusa | `POST /pedidos/callback-pagamentos` |
 | Novo pagamento | Nova solicitação para um pedido existente | `POST /pedidos/pagamentos` |
 | Pedido pago | Evento com o pedido completo, publicado após a aprovação | Tópico `pedidos-pagos` |

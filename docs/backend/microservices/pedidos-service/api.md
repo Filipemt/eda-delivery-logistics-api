@@ -4,7 +4,7 @@
 
 API REST de pedidos. Base: `http://localhost:8080/pedidos`. JSON na entrada e na saída. Sem autenticação ou autorização.
 
-Referências: `PedidoController`, `RecebimentoCallbackPagamentoController`, DTOs em `controller/dto` e `GlobalExceptionHandler` (em `pedidos/src/main/java/com/filipecode/icompras/pedidos/`).
+Referências: `PedidoController`, `RecebimentoCallbackPagamentoController`, DTOs em `web/dto` e `GlobalExceptionHandler` (em `pedidos/src/main/java/com/filipecode/icompras/pedidos/infrastructure/web/`).
 
 Não há Bean Validation: nenhum corpo de entrada tem validação de campo.
 
@@ -102,7 +102,7 @@ Formato (`ErroResposta`). **Os nomes dos campos não correspondem ao conteúdo:*
 | Exceção | Status | `mensagem` | `campo` |
 |---|---|---|---|
 | `ValidationException` | `400` | `VALIDATION_ERROR` | `codigoCliente` ou `codigoProduto` |
-| `ItemNaoEncontradoException` | `400` | `ITEM_NOT_FOUND` | `codigoPedido` |
+| `PedidoNaoEncontradoException` | `400` | `ITEM_NOT_FOUND` | `codigoPedido` |
 
 Os demais erros usam o formato padrão do Spring Boot (`timestamp`, `status`, `error`, `path`).
 

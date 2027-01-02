@@ -6,38 +6,39 @@
 
 Recebe e consulta pedidos, trata o retorno do pagamento, publica o pedido pago e registra no pedido o faturamento e o envio recebidos por Kafka. Escuta na porta `8080` e persiste no PostgreSQL. Consulta `clientes` e `produtos` por HTTP (OpenFeign).
 
-Referências: `…/controller/`, `…/service/`, `pedidos/src/main/resources/application.yml`.
+Referências: `…/domain/`, `…/application/`, `…/infrastructure/`, `pedidos/src/main/resources/application.yml`.
 
 ## 2. Estrutura de pacotes
+
+Arquitetura hexagonal ([ADR 0005](../../../adr/0005-arquitetura-hexagonal-em-pedidos.md)).
 
 | Pacote | Conteúdo | Responsabilidade |
 |---|---|---|
 | (raiz) | `PedidosApplication` | Inicialização Spring Boot |
-| `controller` | `PedidoController`, `RecebimentoCallbackPagamentoController` | Rotas HTTP |
-| `controller.dto` | `NovoPedidoDTO`, `ItemPedidoDTO`, `DadosPagamentoDTO`, `AdicionarNovoPagamentoDTO`, `RecebimentoCallbackPagamentoDTO` | Corpos de entrada |
-| `controller.mappers` | `PedidoMapper`, `ItemPedidoMapper` | DTO para entidade (MapStruct); define status, data e total |
-| `service` | `PedidoService`, `AtualizacaoStatusPedidoService` | Operações do pedido |
-| `validator` | `PedidoValidator` | Verifica se cliente e produtos existem |
-| `model`, `model.enums` | `Pedido`, `ItemPedido`, `DadosPagamento`, `ErroResposta`, `StatusPedido`, `TipoPagamento` | Entidades, objetos auxiliares e enums |
-| `model.exception` | `ValidationException`, `ItemNaoEncontradoException`, `GlobalExceptionHandler` | Erros e tradução para HTTP |
-| `repository` | `PedidoRepository`, `ItemPedidoRepository` | Acesso a dados (Spring Data JPA) |
-| `client`, `client.dto` | `ClientesClient`, `ProdutosClient`, `ServicoBancarioClient`, `ClienteDTO`, `ProdutoDTO` | Chamadas a outros serviços e stub bancário |
-| `publisher`, `publisher.representation` | `PagamentoPublisher`, `DetalhePedidoMapper`, `DetalhePedidoDTO`, `DetalheItemPedidoDTO` | Evento de pedido pago; os DTOs também são a resposta da consulta |
-| `subscriber`, `subscriber.dto` | `AtualizacaoStatusPedidoSubscribe`, `AtualizacaoStatusPedidoDTO` | Consumo de faturamento e envio |
-| `config` | `ClientsConfig`, `KafkaConfig`, `SpringConfig` | Feign, Kafka e `ObjectMapper` |
+| `domain` | `Pedido`, `ItemPedido`, `DadosCliente`, `DadosPagamento`, `StatusPedido`, `TipoPagamento`, `PedidoNaoEncontradoException` | Agregado e regras, sem Spring, JPA ou Jackson |
+| `application` | `PedidoService`, `PedidoValidator`, `ValidationException` | Operações do pedido e transações |
+| `application.port.in` | `PedidoUseCase` | Porta de entrada |
+| `application.port.out` | `PedidoRepository`, `ClientesGateway`, `ProdutosGateway`, `PagamentoGateway`, `PedidoPagoPublisher`, `ProdutoCadastrado`, exceções de cadastro não encontrado | Portas de saída |
+| `infrastructure.web` | controllers, `dto`, `PedidoWebMapper`, `GlobalExceptionHandler`, `ErroResposta` | HTTP |
+| `infrastructure.kafka` | `PagamentoPublisher`, `AtualizacaoStatusPedidoSubscribe`, `dto` | Publicação e consumo |
+| `infrastructure.representation` | `DetalhePedidoDTO`, `DetalheItemPedidoDTO`, `DetalhePedidoMapper` | Resposta da consulta e evento de pedido pago |
+| `infrastructure.feign` | `ClientesClient`, `ProdutosClient`, adapters, `dto` | Chamadas a `clientes` e `produtos` |
+| `infrastructure.pagamento` | `ServicoBancarioClient` | Stub bancário |
+| `infrastructure.persistence` | `PedidoJpaEntity`, `ItemPedidoJpaEntity`, repositórios Spring Data, `PedidoRepositoryAdapter` | Acesso a dados |
+| `infrastructure.config` | `ClientsConfig`, `KafkaConfig` | Feign e Kafka |
 
 ## 3. Componentes principais
 
-- **`PedidoService`**: `criarPedido`, `atualizarStatusPagamento`, `adicionarNovoPagamento` e `carregarDadosCompletosPedido`. `criarPedido` e `adicionarNovoPagamento` são `@Transactional`; os outros dois não declaram transação.
+- **`PedidoService`**: `criarPedido`, `atualizarStatusPagamento`, `adicionarNovoPagamento` e `carregarDadosCompletosPedido`. Implementa `PedidoUseCase`, com também `atualizarStatus`. `criarPedido`, `adicionarNovoPagamento` e `atualizarStatus` são `@Transactional`; os outros dois não declaram transação.
 - **`PedidoValidator`**: chama `clientes` e `produtos`, um item por vez.
 - **`ServicoBancarioClient`**: stub. Não chama nada externo; devolve um `UUID` aleatório como chave de pagamento.
 - **`PagamentoPublisher`**: serializa o pedido e envia ao tópico de pedidos pagos. Captura os erros e não os propaga.
-- **`AtualizacaoStatusPedidoSubscribe`** e **`AtualizacaoStatusPedidoService#atualizarStatus`**: aplicam o status, a URL da nota e o código de rastreio recebidos.
+- **`AtualizacaoStatusPedidoSubscribe`** e **`Pedido#atualizarStatus`**: aplicam o status, a URL da nota e o código de rastreio recebidos.
 
 ## 4. Fluxo de execução
 
 **Criação** (`PedidoController#criarPedido`)
-1. `PedidoMapper#map` converte o corpo e define `status = REALIZADO`, `dataPedido = agora` e `total`.
+1. `PedidoWebMapper` converte o corpo e `Pedido#criar` define `status = REALIZADO`, `dataPedido = agora` e `total`.
 2. `PedidoValidator#validar` consulta o cliente e cada produto.
 3. Grava o pedido e os itens.
 4. Obtém a chave de pagamento no stub; ela é gravada no commit.
@@ -50,15 +51,15 @@ Referências: `…/controller/`, `…/service/`, `pedidos/src/main/resources/app
 
 **Atualizações por Kafka**
 1. `AtualizacaoStatusPedidoSubscribe` lê a mensagem dos tópicos de faturados e enviados.
-2. `AtualizacaoStatusPedidoService` busca o pedido e altera os campos.
+2. `PedidoService#atualizarStatus` busca o pedido, e `Pedido#atualizarStatus` altera os campos.
 
 ## 5. Dependências
 
-Java 21, Spring Boot 3.5.0 e Spring Cloud 2025.0.0 (`pedidos/pom.xml`):
+Java 21, Spring Boot 4.1.4 e Spring Cloud 2025.1.6 (`pedidos/pom.xml`):
 
-- `spring-boot-starter-web`, `-data-jpa`
+- `spring-boot-starter-webmvc`, `-data-jpa`
 - `spring-cloud-starter-openfeign`
-- `spring-kafka`
+- `spring-boot-starter-kafka`
 - driver `postgresql`
 - MapStruct 1.6.0 e Lombok
 - Testes: `spring-boot-starter-test`
@@ -86,11 +87,11 @@ Não há dependência de segurança, Bean Validation, Flyway, Actuator ou circui
 
 Não há perfis Spring nem configurações por ambiente.
 
-`SpringConfig#objectMapper` define um `ObjectMapper` próprio: omite campos nulos e ignora campos desconhecidos. Ele afeta também as respostas HTTP (a consulta omite os campos nulos).
+O JSON usa o Jackson 3 (`JsonMapper` do Spring Boot), configurado em `spring.jackson` para se comportar como o Jackson 2: `use-jackson2-defaults`, omissão de campos nulos (`default-property-inclusion: non_null`), campos desconhecidos ignorados e datas como número (o `timestamp` das respostas de erro). Vale para HTTP, Feign e Kafka.
 
 ## 7. Observações técnicas
 
 - Não há autenticação nem autorização. O cabeçalho `apiKey` do callback é exigido, mas o valor não é conferido.
 - Os beans `consumerFactory` e `kafkaListener` de `KafkaConfig` não configuram endereço nem desserializadores. O `@KafkaListener` não os referencia e o consumidor em execução usou `spring.kafka.bootstrap-servers`; portanto o endereço do produtor e o do consumidor são configurados em propriedades diferentes. *A conclusão de que esses beans não são usados é inferida do código e do comportamento observado.*
-- Único teste: `PedidosApplicationTests#contextLoads`, que precisa de PostgreSQL real.
+- Os testes são só unitários de domínio (`PedidoTest`, `ItemPedidoTest`); não precisam de infraestrutura. Web, Kafka, Feign, persistência e subida do contexto não têm teste automatizado.
 - Pontos de atenção de regra de negócio estão em [MODEL.md](../../../domain/pedidos/MODEL.md#9-pontos-de-atenção).
