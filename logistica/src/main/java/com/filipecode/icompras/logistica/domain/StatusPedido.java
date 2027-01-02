@@ -1,4 +1,4 @@
-package com.filipecode.icompras.logistica.model.enums;
+package com.filipecode.icompras.logistica.domain;
 
 public enum StatusPedido {
     FATURADO,
