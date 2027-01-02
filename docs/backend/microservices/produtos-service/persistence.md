@@ -12,20 +12,22 @@ O comando `create database icomprasprodutos` está em `icompras-servicos/databas
 
 ## 3. Entidades e tabelas
 
-Tabela `produtos` (`V1__create_produto_table.sql`), entidade `Produto`:
+Tabela `produtos` (`V1__create_produto_table.sql`), entidade `ProdutoJpaEntity` (o `Produto` de domínio não tem mapeamento JPA):
 
 | Coluna | Tipo | Restrições | Atributo |
 |---|---|---|---|
 | `codigo` | `bigserial` | PK | `Long codigo` (`IDENTITY`) |
 | `nome` | `varchar(100)` | `not null` | `String nome` |
 | `valor_unitario` | `decimal(16,2)` | `not null` | `BigDecimal valorUnitario` |
-| `ativo` | `boolean` | `not null default true` | `Boolean ativo` (inicia `true`) |
+| `ativo` | `boolean` | `not null default true` | `Boolean ativo` (o valor vem do `Produto`, que nasce ativo) |
 
 Não há relacionamentos, restrição `unique` em `nome` nem `check` em `valor_unitario`.
 
 ## 4. Repositórios
 
-`ProdutoRepository` estende `JpaRepository<Produto, Long>` e `JpaSpecificationExecutor<Produto>`.
+`ProdutoRepository` (`application/port/out`) é a porta de saída, sem herança do Spring Data: `salvar`, `buscarAtivoPorCodigo` e `listarAtivos`. `ProdutoRepositoryAdapter` a implementa usando `ProdutoJpaRepository`, que estende `JpaRepository<ProdutoJpaEntity, Long>` e `JpaSpecificationExecutor<ProdutoJpaEntity>`. `ProdutoPersistenceMapper` converte entre as duas classes; a reconstituição a partir do banco não valida os dados.
+
+Os atributos `codigo`, `nome`, `valorUnitario` e `ativo` de `ProdutoJpaEntity` são os nomes aceitos no parâmetro `sort` da API.
 
 ## 5. Consultas e operações relevantes
 
@@ -33,7 +35,7 @@ Não há relacionamentos, restrição `unique` em `nome` nem `check` em `valor_u
 |---|---|
 | `findByCodigoAndAtivoTrue` | consulta, atualização e exclusão |
 | `findAll(Specification, Pageable)` | listagem; `ProdutoSpecification.comFiltros` sempre inclui `ativo = true` |
-| `save` | criação, atualização e exclusão lógica |
+| `save` | criação, atualização e exclusão lógica; com código preenchido, faz merge na entidade de mesmo código |
 
 O filtro de nome gera `lower(nome) like ?`, a mesma expressão do índice GIN da `V3`. O uso efetivo dos índices pelo planejador não foi medido.
 

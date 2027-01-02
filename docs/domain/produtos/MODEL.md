@@ -18,15 +18,17 @@ Uma entidade, `Produto`: `codigo`, `nome`, `valorUnitario`, `ativo`. Não se rel
 
 | # | Regra | Quando | Comportamento | Implementação |
 |---|---|---|---|---|
-| 1 | Nome obrigatório | criação e atualização total | `400` se ausente ou em branco | `…/controller/dto/ProdutoRequest.java` |
-| 2 | Nome até 100 caracteres | criação e atualizações | `400` | `@Size` nos DTOs |
-| 3 | Valor unitário obrigatório | criação e atualização total | `400` se ausente | `ProdutoRequest` |
-| 4 | Valor unitário maior que zero | criação e atualizações (na parcial, se informado) | `400`; verificado antes do arredondamento | `@Positive` nos DTOs |
+| 1 | Nome obrigatório | criação e atualização total | `400` se ausente ou em branco | `…/infrastructure/web/dto/ProdutoRequest.java`, `Produto#atualizarDados` |
+| 2 | Nome até 100 caracteres | criação e atualizações | `400` | `@Size` nos DTOs e `…/domain/Produto.java` |
+| 3 | Valor unitário obrigatório | criação e atualização total | `400` se ausente | `ProdutoRequest`, `Produto#atualizarDados` |
+| 4 | Valor unitário maior que zero | criação e atualizações (na parcial, se informado) | `400`; verificado antes do arredondamento | `@Positive` nos DTOs e `…/domain/Produto.java` |
 | 5 | Exclusão lógica | `DELETE` | `ativo = false` | `ProdutoService#deletar`, `Produto#desativar` |
-| 6 | Inativo é invisível | consulta, listagem, atualização e exclusão | `404` ou ausente da lista | `ProdutoRepository#findByCodigoAndAtivoTrue`, `ProdutoSpecification#produtoAtivo` |
+| 6 | Inativo é invisível | consulta, listagem, atualização e exclusão | `404` ou ausente da lista | `ProdutoJpaRepository#findByCodigoAndAtivoTrue`, `ProdutoSpecification#produtoAtivo` |
 | 7 | Atualização total substitui os dados | `PUT` | troca nome e valor | `Produto#atualizarDados` |
 | 8 | Atualização parcial preserva omitidos | `PATCH` | só altera campos não nulos | `Produto#atualizarDadosParciais` |
 | 9 | Pedido exige produto ativo | criação de pedido | `404` de `produtos` vira erro de validação | `pedidos/.../validator/PedidoValidator.java#validarItem` |
+
+As regras 1 a 4 são invariantes de `Produto` e também estão nos DTOs, que respondem o `400`. A reconstituição a partir do banco (`Produto.reconstituir`) não valida.
 
 ## 5. Fluxos de negócio
 
@@ -92,10 +94,9 @@ Inferidos da leitura, não executados:
 
 ## 10. Referências na implementação
 
-- `…/controller/ProdutoController.java` e `…/controller/dto/`
-- `…/service/ProdutoService.java`
-- `…/model/Produto.java`, `…/mapper/ProdutoMapper.java`
-- `…/repository/ProdutoRepository.java`, `…/specification/ProdutoSpecification.java`
-- `…/exception/GlobalExceptionHandler.java`
+- `…/domain/Produto.java`, `…/domain/ProdutoNaoEncontradoException.java`
+- `…/application/ProdutoService.java` e `…/application/port/`
+- `…/infrastructure/web/` (`ProdutoController`, DTOs, `ProdutoWebMapper`, `GlobalExceptionHandler`)
+- `…/infrastructure/persistence/` (`ProdutoJpaEntity`, `ProdutoRepositoryAdapter`, `ProdutoJpaRepository`, `ProdutoSpecification`)
 - `produtos/src/main/resources/application.yml` e `db/migration/`
-- Testes em `produtos/src/test/java/com/filipecode/icompras/produtos/`
+- Testes em `produtos/src/test/java/com/filipecode/icompras/produtos/domain/`

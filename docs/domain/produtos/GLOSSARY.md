@@ -8,13 +8,13 @@ Cadastro dos itens que podem entrar em um pedido. É mantido pelo microserviço 
 
 | Termo | Definição | Observações |
 |---|---|---|
-| Produto | Registro com código, nome, valor unitário e situação | Entidade `Produto`, tabela `produtos` |
+| Produto | Registro com código, nome, valor unitário e situação | `Produto` no domínio, `ProdutoJpaEntity` na tabela `produtos` |
 | Código | Identificador numérico gerado pelo banco | É o que `pedidos` guarda como `codigoProduto` |
 | Nome | Nome do produto | Até 100 caracteres; não é único |
 | Valor unitário | Preço de uma unidade no cadastro | `BigDecimal`, 2 casas no banco; sem campo de moeda |
 | Ativo | Indica se o produto é visível nas consultas | Começa `true`; não aparece na resposta da API |
 | Desativar | Ação que torna `ativo = false` | `Produto#desativar`; é o que o `DELETE` faz |
-| Filtro | Critério de listagem: nome | `FiltroProduto` |
+| Filtro | Critério de listagem: nome | Parâmetro `nome`; `ProdutoSpecification.comFiltros` |
 
 ## Relacionamentos entre conceitos
 

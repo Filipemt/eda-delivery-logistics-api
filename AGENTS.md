@@ -4,7 +4,7 @@ Sistema de pedidos de e-commerce em microsserviços. Os serviços se comunicam p
 
 ## Stack
 - Java 21, Maven (wrapper `./mvnw` em cada serviço, não há pom agregador)
-- Spring Boot 4.1.0 (`clientes`, `produtos`) e 3.5.0 (`pedidos`, `faturamento`, `logistica`)
+- Spring Boot 4.1.0 (`clientes`), 4.1.4 (`produtos`) e 3.5.0 (`pedidos`, `faturamento`, `logistica`)
 - PostgreSQL 17.4 + Spring Data JPA, Flyway (só `clientes` e `produtos`), MapStruct, Lombok
 - Kafka, MinIO, JasperReports (`faturamento`), OpenFeign (`pedidos`)
 - Testes: JUnit 5, Mockito, Spring Boot Test, AssertJ
