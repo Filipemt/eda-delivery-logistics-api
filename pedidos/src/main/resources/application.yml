@@ -8,6 +8,12 @@ spring:
     default-property-inclusion: non_null
     deserialization:
       fail-on-unknown-properties: false
+    # Os padrões do Jackson 2 não incluem os limites de leitura: o Jackson 3 usa 500 níveis e 100 milhões
+    factory:
+      constraints:
+        read:
+          max-nesting-depth: 1000
+          max-string-length: 20000000
     datatype:
       datetime:
         write-dates-as-timestamps: true
