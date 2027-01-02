@@ -2,6 +2,16 @@ spring:
   application:
     name: pedidos
 
+  # Mantém o JSON de antes do Jackson 3: HTTP, Feign e eventos Kafka usam este mapper
+  jackson:
+    use-jackson2-defaults: true
+    default-property-inclusion: non_null
+    deserialization:
+      fail-on-unknown-properties: false
+    datatype:
+      datetime:
+        write-dates-as-timestamps: true
+
   datasource:
     url: jdbc:postgresql://localhost:5555/icompraspedidos
     username: postgres

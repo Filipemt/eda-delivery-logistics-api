@@ -1,13 +1,13 @@
 package com.filipecode.icompras.pedidos.publisher;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.filipecode.icompras.pedidos.model.Pedido;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Component;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.json.JsonMapper;
 
 @Component
 @RequiredArgsConstructor
@@ -15,7 +15,7 @@ import org.springframework.stereotype.Component;
 public class PagamentoPublisher {
 
     private final DetalhePedidoMapper detalhePedidoMapper;
-    private final ObjectMapper objectMapper;
+    private final JsonMapper jsonMapper;
     private final KafkaTemplate<String, String> kafkaTemplate;
 
     @Value("${icompras.config.kafka.topics.pedidos-pagos}")
@@ -26,11 +26,11 @@ public class PagamentoPublisher {
 
         try {
             var representation = detalhePedidoMapper.map(pedido);
-            var json = objectMapper.writeValueAsString(representation);
+            var json = jsonMapper.writeValueAsString(representation);
 
             kafkaTemplate.send(topicPagamento, "dados", json);
         }
-        catch (JsonProcessingException e) {
+        catch (JacksonException e) {
             log.error("Erro ao converter pedido para JSON", e);
 
         } catch (RuntimeException e) {
