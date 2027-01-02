@@ -8,6 +8,12 @@ spring:
       group-id: icompras-faturamento
       auto-offset-reset: earliest
 
+  jackson:
+    datatype:
+      datetime:
+        # Mantém o timestamp dos corpos de erro como número, como no Spring Boot 3.5.
+        write-dates-as-timestamps: true
+
 icompras:
   config:
     kafka:
