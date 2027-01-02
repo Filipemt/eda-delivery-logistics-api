@@ -26,7 +26,7 @@ Uma entidade, `Produto`: `codigo`, `nome`, `valorUnitario`, `ativo`. Não se rel
 | 6 | Inativo é invisível | consulta, listagem, atualização e exclusão | `404` ou ausente da lista | `ProdutoRepository#findByCodigoAndAtivoTrue`, `ProdutoSpecification#produtoAtivo` |
 | 7 | Atualização total substitui os dados | `PUT` | troca nome e valor | `Produto#atualizarDados` |
 | 8 | Atualização parcial preserva omitidos | `PATCH` | só altera campos não nulos | `Produto#atualizarDadosParciais` |
-| 9 | Pedido exige produto ativo | criação de pedido | `404` de `produtos` vira erro de validação | `pedidos/.../validator/PedidoValidator.java#validarItem` |
+| 9 | Pedido exige produto ativo | criação de pedido | `404` de `produtos` vira erro de validação | `pedidos/.../application/PedidoValidator.java#validarItem` |
 
 ## 5. Fluxos de negócio
 
@@ -78,8 +78,8 @@ Confirmados em execução:
 
 Inferidos da leitura, não executados:
 
-5. **O preço do pedido não vem do cadastro.** `pedidos` usa o `valorUnitario` enviado na requisição e não o compara com o do produto (`PedidoMapper#calcularTotal`, `PedidoValidator#validarItem`).
-6. **Produto excluído depois da criação do pedido:** `PedidoService#carregarDadosProduto` recebe `404` sem tratamento, afetando a consulta do pedido e o processamento do pagamento confirmado.
+5. **O preço do pedido não vem do cadastro.** `pedidos` usa o `valorUnitario` enviado na requisição e não o compara com o do produto (`Pedido#criar`, `PedidoValidator#validarItem`).
+6. **Produto excluído depois da criação do pedido:** `PedidoService#carregarDadosProduto` recebe `404` (`ProdutoNaoEncontradoException`) sem tratamento, afetando a consulta do pedido e o processamento do pagamento confirmado.
 7. **Nome alterado depois da criação do pedido:** como o nome não é guardado no item, consultas e eventos posteriores usam o nome atual.
 8. **Atualizações simultâneas do mesmo produto:** não há controle de versão; a última gravação pode sobrescrever a anterior.
 

@@ -23,19 +23,19 @@ Pedido, item, pagamento (chave e callback), nota fiscal, código de rastreio e s
 
 | # | Regra | Quando | Comportamento | Implementação |
 |---|---|---|---|---|
-| 1 | Cliente precisa existir e estar ativo | criação | `400` | `P/validator/PedidoValidator#validarCliente` |
+| 1 | Cliente precisa existir e estar ativo | criação | `400` | `P/application/PedidoValidator#validarCliente` |
 | 2 | Produtos precisam existir e estar ativos | criação | `400` | `PedidoValidator#validarItem` |
-| 3 | Pedido nasce `REALIZADO`, com data atual | criação | definido no servidor | `P/controller/mappers/PedidoMapper#afterMapping` |
-| 4 | Total calculado no servidor | criação | `abs(soma(valorUnitario × quantidade))`, com o preço enviado pelo chamador | `PedidoMapper#calcularTotal` |
-| 5 | Pagamento solicitado na criação | criação | grava a chave | `P/service/PedidoService#criarPedido` |
+| 3 | Pedido nasce `REALIZADO`, com data atual | criação | definido no servidor | `P/domain/Pedido#criar` |
+| 4 | Total calculado no servidor | criação | `abs(soma(valorUnitario × quantidade))`, com o preço enviado pelo chamador | `Pedido#criar`, `ItemPedido#getTotal` |
+| 5 | Pagamento solicitado na criação | criação | grava a chave | `P/application/PedidoService#criarPedido` |
 | 6 | Callback identifica o pedido por código e chave | callback | sem correspondência, ignora e responde `200` | `PedidoService#atualizarStatusPagamento` |
-| 7 | Aprovação publica o pedido pago | `status = true` | `PAGO` e evento | `PedidoService#prepararPublicarPedidoPago` |
-| 8 | Recusa registra o motivo | `status` falso ou omitido | `ERRO_PAGAMENTO` e `observacoes` | `PedidoService#atualizarStatusPagamento` |
-| 9 | Novo pagamento reabre o pedido | `POST /pedidos/pagamentos` | `REALIZADO` e nova chave, em qualquer estado | `PedidoService#adicionarNovoPagamento` |
+| 7 | Aprovação publica o pedido pago | `status = true` | `PAGO` e evento | `Pedido#confirmarPagamento`, `PedidoService#prepararPublicarPedidoPago` |
+| 8 | Recusa registra o motivo | `status` falso ou omitido | `ERRO_PAGAMENTO` e `observacoes` | `Pedido#recusarPagamento` |
+| 9 | Novo pagamento reabre o pedido | `POST /pedidos/pagamentos` | `REALIZADO` e nova chave, em qualquer estado | `Pedido#solicitarNovoPagamento` |
 | 10 | Pedido pago gera nota | evento de pago | PDF no MinIO e evento `FATURADO` | `F/service/GeradorNotaFiscalService#gerar` |
 | 11 | Nota usa os dados do evento | geração do PDF | não consulta outros serviços | `F/mapper/PedidoMapper#map`, `F/service/NotaFiscalService#gerarNota` |
 | 12 | Pedido faturado gera rastreio | evento de faturado | código aleatório e evento `ENVIADO` | `L/service/EnvioPedidoService#enviar` |
-| 13 | Status vindo por evento é aplicado direto | faturados e enviados | sem conferir o estado atual | `P/service/AtualizacaoStatusPedidoService#atualizarStatus` |
+| 13 | Status vindo por evento é aplicado direto | faturados e enviados | sem conferir o estado atual | `P/domain/Pedido#atualizarStatus` |
 
 ## 5. Fluxos de negócio
 
@@ -151,10 +151,10 @@ Detalhes em [faturamento](../../backend/microservices/faturamento-service/integr
 
 ## 10. Referências na implementação
 
-- `P/controller/`, `P/controller/mappers/PedidoMapper.java`
-- `P/service/PedidoService.java`, `AtualizacaoStatusPedidoService.java`
-- `P/validator/PedidoValidator.java`, `P/model/`, `P/repository/`
-- `P/publisher/PagamentoPublisher.java`, `P/subscriber/AtualizacaoStatusPedidoSubscribe.java`, `P/client/`
+- `P/domain/Pedido.java`, `ItemPedido.java`
+- `P/application/PedidoService.java`, `PedidoValidator.java`, `port/`
+- `P/infrastructure/web/`, `persistence/`, `feign/`, `pagamento/`
+- `P/infrastructure/kafka/PagamentoPublisher.java`, `AtualizacaoStatusPedidoSubscribe.java`
 - `F/subscribe/PedidoPagoSubscribe.java`, `F/service/`, `F/publisher/FaturamentoPublisher.java`, `F/bucket/BucketService.java`
 - `L/subscriber/FaturamentoSubscriber.java`, `L/service/EnvioPedidoService.java`, `L/publisher/EnvioPedidoPublisher.java`
 - `icompras-servicos/database/schema.sql`

@@ -10,9 +10,9 @@ Chama `clientes` e `produtos` por HTTP, publica o pedido pago no Kafka e consome
 
 | Client | Rota | URL configurada em | Usado em |
 |---|---|---|---|
-| `ClientesClient#obterDados` (Feign) | `GET /clientes/{codigo}` | `icompras.pedidos.clients.clientes.url` | `PedidoValidator#validarCliente`, `PedidoService#carregarDadosCliente` |
-| `ProdutosClient#obterDados` (Feign) | `GET /produtos/{codigo}` | `icompras.pedidos.clients.produtos.url` | `PedidoValidator#validarItem`, `PedidoService#carregarDadosProduto` |
-| `ServicoBancarioClient#solicitarPagamento` | não há chamada externa | — | `PedidoService#enviarSolicitacaoPagamento`, `#adicionarNovoPagamento` |
+| `ClientesClient#obterDados` (Feign) | `GET /clientes/{codigo}` | `icompras.pedidos.clients.clientes.url` | `PedidoValidator#validarCliente`, `PedidoService#carregarDadosCliente` (porta `ClientesGateway`) |
+| `ProdutosClient#obterDados` (Feign) | `GET /produtos/{codigo}` | `icompras.pedidos.clients.produtos.url` | `PedidoValidator#validarItem`, `PedidoService#carregarDadosProduto` (porta `ProdutosGateway`) |
+| `ServicoBancarioClient#solicitarPagamento` | não há chamada externa | — | `PedidoService#criarPedido`, `#adicionarNovoPagamento` (porta `PagamentoGateway`) |
 
 O retorno do pagamento é recebido em `POST /pedidos/callback-pagamentos` (ver [api.md](api.md)). Nenhum serviço deste repositório chama essa rota; o chamador real não está identificado.
 
@@ -50,7 +50,7 @@ Cada serviço mantém sua própria cópia; não há contrato compartilhado nem v
 {"codigo":1,"codigoCliente":1,"nome":"João da Silva","cpf":"52998224725","logradouro":"Rua das Flores","numero":"101","bairro":"Centro","email":"joao.silva@email.com","telefone":"82999990001","dataPedido":"2027-01-01","total":25.50,"status":"PAGO","itens":[{"codigoProduto":1,"nome":"Smartphone Galaxy A54","quantidade":2,"valorUnitario":10.00,"total":20.00}]}
 ```
 
-`total` do item vem de `DetalheItemPedidoDTO#getTotal`. Campos nulos são omitidos. A chave de pagamento não é enviada.
+`total` do item vem de `ItemPedido#getTotal`. Campos nulos são omitidos. A chave de pagamento não é enviada.
 
 ### Consumido (`AtualizacaoStatusPedidoDTO`)
 
@@ -61,7 +61,7 @@ Cada serviço mantém sua própria cópia; não há contrato compartilhado nem v
 | `urlNotaFiscal` | sim | não |
 | `codigoRastreio` | não | sim |
 
-Como `pedidos` aplica (`AtualizacaoStatusPedidoService#atualizarStatus`):
+Como `pedidos` aplica (`Pedido#atualizarStatus`):
 
 - `statusPedido` é sempre gravado, sem conferir o estado atual; **se vier ausente, o status vira nulo**;
 - `urlNotaFiscal` e `codigoRastreio` só são gravados se não forem nulos;
@@ -69,7 +69,7 @@ Como `pedidos` aplica (`AtualizacaoStatusPedidoService#atualizarStatus`):
 
 ## 6. Tratamento de falhas
 
-**HTTP.** Não há timeout, retry, circuit breaker ou fallback configurado; valem os padrões do OpenFeign (*não verificados em execução*). Só o `404` é capturado, e apenas em `PedidoValidator`. Os demais erros, e o `404` em `PedidoService`, resultam em `500`.
+**HTTP.** Não há timeout, retry, circuit breaker ou fallback configurado; valem os padrões do OpenFeign (*não verificados em execução*). Os adapters Feign convertem só o `404` (`ClienteNaoEncontradoException`, `ProdutoNaoEncontradoException`), tratado apenas em `PedidoValidator`. Os demais erros, e o `404` em `PedidoService`, resultam em `500`.
 
 **Publicação.** `kafkaTemplate.send` é assíncrono e o resultado não é verificado; `PagamentoPublisher` captura as exceções e só registra log. Com o broker inacessível, o callback ficou bloqueado cerca de 60 s, respondeu `200` e o pedido ficou `PAGO`, sem evento e sem reenvio. O log de erro do produtor incluiu o conteúdo da mensagem, com dados do cliente. Não há outbox.
 

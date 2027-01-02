@@ -21,7 +21,7 @@ Cadastro das pessoas para quem os pedidos são feitos. É mantido pelo microserv
 ## Relacionamentos entre conceitos
 
 - Cada cliente tem um CPF; um CPF pertence a no máximo um registro, ativo ou não.
-- Um pedido referencia o cliente pelo código (`pedidos/.../model/Pedido.java`). Não há chave estrangeira, pois os bancos são separados.
+- Um pedido referencia o cliente pelo código (`pedidos/.../domain/Pedido.java`). Não há chave estrangeira, pois os bancos são separados.
 
 ## Observações
 

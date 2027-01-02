@@ -18,7 +18,7 @@ Cadastro dos itens que podem entrar em um pedido. É mantido pelo microserviço 
 
 ## Relacionamentos entre conceitos
 
-- Um item de pedido referencia o produto pelo código (`pedidos/.../model/ItemPedido.java`). Não há chave estrangeira, pois os bancos são separados.
+- Um item de pedido referencia o produto pelo código (`pedidos/.../domain/ItemPedido.java`). Não há chave estrangeira, pois os bancos são separados.
 
 ## Observações
 

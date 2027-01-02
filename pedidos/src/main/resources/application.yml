@@ -2,6 +2,22 @@ spring:
   application:
     name: pedidos
 
+  # Mantém o JSON de antes do Jackson 3: HTTP, Feign e eventos Kafka usam este mapper
+  jackson:
+    use-jackson2-defaults: true
+    default-property-inclusion: non_null
+    deserialization:
+      fail-on-unknown-properties: false
+    # Os padrões do Jackson 2 não incluem os limites de leitura: o Jackson 3 usa 500 níveis e 100 milhões
+    factory:
+      constraints:
+        read:
+          max-nesting-depth: 1000
+          max-string-length: 20000000
+    datatype:
+      datetime:
+        write-dates-as-timestamps: true
+
   datasource:
     url: jdbc:postgresql://localhost:5555/icompraspedidos
     username: postgres
