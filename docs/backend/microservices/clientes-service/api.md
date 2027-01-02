@@ -107,4 +107,4 @@ Os demais erros usam o formato padrão do Spring Boot (`timestamp`, `status`, `e
 ## 4. Observações
 
 - A mensagem de `409` devolve o CPF informado.
-- Corpo com `Content-Type` diferente de JSON (testado com `text/plain`) também responde `400` com "Corpo da requisição inválido".
+- Corpo com `Content-Type` não suportado (testado com `text/plain`) responde `415` no formato padrão do Spring Boot.
