@@ -22,6 +22,11 @@ icompras:
         pedidos-faturados: icompras.pedidos-faturados
 server:
   port: 8083
+  tomcat:
+    # Limites das rotas /bucket iguais aos do Spring Boot 3.5; o 4.1 usa valores menores.
+    max-parameter-count: 10000
+    max-part-count: -1
+    max-part-header-size: 10KB
 
 minio:
   url: http://localhost:9000
