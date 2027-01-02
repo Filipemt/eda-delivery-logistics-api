@@ -82,6 +82,6 @@ Os padrões do Jackson 2 mantêm o que o serviço já aceitava. Conferido em exe
 
 - No `application.yml`, o valor é `spring.application: logistica`, e não `spring.application.name`. O nome da aplicação não aparece nos logs.
 - O código de rastreio não é guardado neste serviço: depois de publicado, só existe na mensagem e nos logs.
-- `spring-boot-starter-web` sobe o Tomcat na porta `8084`, sem nenhum controller.
+- `spring-boot-starter-webmvc` sobe o Tomcat na porta `8084`, sem nenhum controller.
 - Há só testes unitários de domínio (`EnvioPedidoTest`). Consumo, publicação, serialização e subida do contexto não têm teste automatizado.
 - Comportamento em falhas: [integrations.md](integrations.md#6-tratamento-de-falhas).
