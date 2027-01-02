@@ -1,10 +1,14 @@
 package com.filipecode.icompras.produtos.domain;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.math.BigDecimal;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class ProdutoTest {
 
@@ -92,6 +96,79 @@ class ProdutoTest {
         produto.desativar();
 
         assertThat(produto.isAtivo()).isFalse();
+    }
+
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = {"", "   ", "\t\n", "\u2003"})
+    void criacaoEAtualizacaoTotalExigemNome(String nome) {
+        recusaNaCriacaoENaAtualizacaoTotal(nome, BigDecimal.TEN, "Nome é obrigatório");
+    }
+
+    @Test
+    void nomeAceitaExatamente100Caracteres() {
+        String nome = "a".repeat(100);
+        Produto produto = produtoGravado();
+
+        assertThat(new Produto(nome, BigDecimal.TEN).getNome()).isEqualTo(nome);
+        produto.atualizarDados(nome, BigDecimal.TEN);
+        assertThat(produto.getNome()).isEqualTo(nome);
+        produto.atualizarDadosParciais(nome, null);
+        assertThat(produto.getNome()).isEqualTo(nome);
+    }
+
+    @Test
+    void criacaoEAtualizacaoTotalRecusamNomeCom101Caracteres() {
+        recusaNaCriacaoENaAtualizacaoTotal("a".repeat(101), BigDecimal.TEN, "Nome deve ter no máximo 100 caracteres");
+    }
+
+    @Test
+    void criacaoEAtualizacaoTotalExigemValor() {
+        recusaNaCriacaoENaAtualizacaoTotal("Fone", null, "Valor unitário é obrigatório");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"0", "0.00", "-0.001", "-10"})
+    void criacaoEAtualizacaoTotalExigemValorMaiorQueZero(String valor) {
+        recusaNaCriacaoENaAtualizacaoTotal("Fone", new BigDecimal(valor), "Valor unitário deve ser maior que zero");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"0", "-10"})
+    void atualizacaoParcialRecusaValorNaoPositivoSemAlterarNada(String valor) {
+        Produto produto = produtoGravado();
+
+        assertThatThrownBy(() -> produto.atualizarDadosParciais("Fone Pro", new BigDecimal(valor)))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Valor unitário deve ser maior que zero");
+        assertInalterado(produto);
+    }
+
+    @Test
+    void atualizacaoParcialRecusaNomeCom101CaracteresSemAlterarNada() {
+        Produto produto = produtoGravado();
+
+        assertThatThrownBy(() -> produto.atualizarDadosParciais("a".repeat(101), BigDecimal.TEN))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Nome deve ter no máximo 100 caracteres");
+        assertInalterado(produto);
+    }
+
+    private static void recusaNaCriacaoENaAtualizacaoTotal(String nome, BigDecimal valor, String mensagem) {
+        assertThatThrownBy(() -> new Produto(nome, valor))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage(mensagem);
+
+        Produto produto = produtoGravado();
+        assertThatThrownBy(() -> produto.atualizarDados(nome, valor))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage(mensagem);
+        assertInalterado(produto);
+    }
+
+    private static void assertInalterado(Produto produto) {
+        assertThat(produto.getNome()).isEqualTo("Fone Bluetooth");
+        assertThat(produto.getValorUnitario()).isEqualTo(new BigDecimal("249.90"));
     }
 
     private static Produto produtoGravado() {
