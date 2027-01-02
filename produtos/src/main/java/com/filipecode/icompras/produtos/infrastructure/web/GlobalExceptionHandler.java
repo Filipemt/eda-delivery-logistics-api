@@ -1,6 +1,6 @@
-package com.filipecode.icompras.produtos.exception;
+package com.filipecode.icompras.produtos.infrastructure.web;
 
-import com.filipecode.icompras.produtos.model.ErroResposta;
+import com.filipecode.icompras.produtos.domain.ProdutoNaoEncontradoException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
