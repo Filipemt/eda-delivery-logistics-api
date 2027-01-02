@@ -9,9 +9,9 @@ O único dado que o serviço grava é o PDF da nota, como objeto no MinIO:
 | Item | Valor |
 |---|---|
 | Bucket | `icompras.faturas` (`minio.bucket-name`) |
-| Nome do objeto | `notafiscal_pedido_<codigo>.pdf` (`GeradorNotaFiscalService#gerar`) |
+| Nome do objeto | `notafiscal_pedido_<codigo>.pdf` (`Pedido#nomeArquivoNotaFiscal`) |
 | Content-Type | `application/pdf` |
-| Escrita | `BucketService#upload` |
+| Escrita | `MinioArmazenamentoArquivos#enviar` |
 
 - O bucket não é criado pelo serviço.
 - Reprocessar o mesmo pedido grava sobre o mesmo nome (verificado em execução). Não há versionamento configurado pelo serviço.
@@ -35,7 +35,7 @@ Não há.
 
 ## 5. Consultas e operações relevantes
 
-Além do envio, apenas a geração de URL pré-assinada (`BucketService#getUrl`).
+Além do envio, apenas a geração de URL pré-assinada (`MinioArmazenamentoArquivos#obterUrl`).
 
 ## 6. Migrações
 

@@ -4,7 +4,7 @@
 
 Duas rotas de acesso direto ao bucket de notas, em `http://localhost:8083/bucket`. Sem autenticação ou autorização. Nenhum outro microserviço do repositório as chama. A geração da nota não é acionada por HTTP (ver [integrations.md](integrations.md)).
 
-Referências: `BucketController#uploadFile` e `#getUrl`, `BucketService#upload` e `#getUrl`.
+Referências: `BucketController#uploadFile` e `#getUrl`, `ArquivoUseCase#enviar` e `#obterUrl`, `MinioArmazenamentoArquivos#enviar` e `#obterUrl`.
 
 ## 2. Endpoints
 
@@ -13,7 +13,7 @@ Referências: `BucketController#uploadFile` e `#getUrl`, `BucketService#upload` 
 - **Entrada:** `multipart/form-data`, parte `file`. O nome do objeto é o nome original do arquivo e o tipo é o `Content-Type` da parte.
 - **Sucesso:** `200`, texto `Arquivo enviado com sucesso!`.
 - Aceita qualquer tipo de arquivo. Um objeto com o mesmo nome é substituído, **inclusive uma nota fiscal** (verificado em execução com `notafiscal_pedido_104.pdf`).
-- Não há limite configurado no projeto; vale o padrão do Spring Boot (1 MB por arquivo).
+- Tamanho: padrão do Spring Boot (1 MB por arquivo). `application.yml` fixa os limites do Tomcat: 10000 parâmetros (cada parte conta), 10 KB de cabeçalho por parte e sem limite próprio de partes.
 
 ### `GET /bucket?fileName=...` — obter URL
 
@@ -30,6 +30,8 @@ Não há `@ControllerAdvice`. Casos verificados em execução:
 | `POST` sem a parte `file` (multipart com outra parte) | `400` | formato padrão do Spring Boot |
 | `POST` sem corpo multipart | `500` | formato padrão do Spring Boot |
 | `POST` com arquivo acima de 1 MB | `413` | — |
+| `POST` com cabeçalho de parte acima de 10 KB ou mais de 10000 partes | `413` | — |
+| Linha da requisição acima do limite do Tomcat (cerca de 8 KB) | `414` | página do Tomcat |
 | `POST` com `Content-Type` da parte vazio | `500` | `Erro ao enviar o arquivo: <mensagem da exceção>` |
 | `POST` ou `GET` com MinIO inacessível | `500` | texto com a mensagem da exceção |
 | `GET` sem `fileName` | `400` | formato padrão do Spring Boot |

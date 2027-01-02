@@ -32,8 +32,8 @@ Pedido, item, pagamento (chave e callback), nota fiscal, código de rastreio e s
 | 7 | Aprovação publica o pedido pago | `status = true` | `PAGO` e evento | `PedidoService#prepararPublicarPedidoPago` |
 | 8 | Recusa registra o motivo | `status` falso ou omitido | `ERRO_PAGAMENTO` e `observacoes` | `PedidoService#atualizarStatusPagamento` |
 | 9 | Novo pagamento reabre o pedido | `POST /pedidos/pagamentos` | `REALIZADO` e nova chave, em qualquer estado | `PedidoService#adicionarNovoPagamento` |
-| 10 | Pedido pago gera nota | evento de pago | PDF no MinIO e evento `FATURADO` | `F/service/GeradorNotaFiscalService#gerar` |
-| 11 | Nota usa os dados do evento | geração do PDF | não consulta outros serviços | `F/mapper/PedidoMapper#map`, `F/service/NotaFiscalService#gerarNota` |
+| 10 | Pedido pago gera nota | evento de pago | PDF no MinIO e evento `FATURADO` | `F/application/FaturamentoService#faturar` |
+| 11 | Nota usa os dados do evento | geração do PDF | não consulta outros serviços | `F/infrastructure/kafka/PedidoKafkaMapper#map`, `F/infrastructure/jasper/JasperGeradorPdfNotaFiscal#gerar` |
 | 12 | Pedido faturado gera rastreio | evento de faturado | código aleatório e evento `ENVIADO` | `L/service/EnvioPedidoService#enviar` |
 | 13 | Status vindo por evento é aplicado direto | faturados e enviados | sem conferir o estado atual | `P/service/AtualizacaoStatusPedidoService#atualizarStatus` |
 
@@ -52,9 +52,9 @@ Pedido, item, pagamento (chave e callback), nota fiscal, código de rastreio e s
 
 **Nota fiscal** (`faturamento`)
 1. `PedidoPagoSubscribe#listen` consome `pedidos-pagos`.
-2. `NotaFiscalService#gerarNota` preenche `reports/nota-fiscal.jrxml` com cliente, data, total e itens.
-3. `BucketService#upload` grava `notafiscal_pedido_{codigo}.pdf`; `#getUrl` gera URL assinada válida por 1 hora.
-4. `FaturamentoPublisher#publicar` envia `{codigo, statusPedido: FATURADO, urlNotaFiscal}` a `pedidos-faturados`.
+2. `JasperGeradorPdfNotaFiscal#gerar` preenche `reports/nota-fiscal.jrxml` com cliente, data, total e itens.
+3. `MinioArmazenamentoArquivos#enviar` grava `notafiscal_pedido_{codigo}.pdf`; `#obterUrl` gera URL assinada válida por 1 hora.
+4. `KafkaPublicadorPedidoFaturado#publicar` envia `{codigo, statusPedido: FATURADO, urlNotaFiscal}` a `pedidos-faturados`.
 5. `pedidos` grava status e URL.
 
 **Envio** (`logistica`)
@@ -135,7 +135,7 @@ Detalhes em [faturamento](../../backend/microservices/faturamento-service/integr
 
 1. **Corrida entre faturados e enviados:** `pedidos` e `logistica` consomem `pedidos-faturados` em paralelo; nada garante que `FATURADO` seja aplicado antes de `ENVIADO`.
 2. **Callback publica antes de gravar `PAGO`:** um retorno muito rápido de `faturamento` poderia ser sobrescrito.
-3. **Falha ao gerar ou enviar a nota** é só registrada em log (`GeradorNotaFiscalService#gerar`, nível `INFO`); o pedido fica `PAGO`, sem reprocessamento. O mesmo vale para falhas nos consumidores e publicadores de `faturamento` e `logistica`.
+3. **Falha ao gerar ou enviar a nota** é só registrada em log (`FaturamentoService#faturar`, nível `INFO`); o pedido fica `PAGO`, sem reprocessamento. O mesmo vale para falhas nos consumidores e publicadores de `faturamento` e `logistica`.
 4. **A URL da nota gravada no pedido deixa de funcionar após 1 hora** e não é renovada.
 5. **Reprocessar um evento** gera outra nota (mesmo nome de arquivo) ou outro código de rastreio.
 6. **Código de rastreio sem garantia de unicidade** e sem transportadora envolvida.
@@ -155,6 +155,6 @@ Detalhes em [faturamento](../../backend/microservices/faturamento-service/integr
 - `P/service/PedidoService.java`, `AtualizacaoStatusPedidoService.java`
 - `P/validator/PedidoValidator.java`, `P/model/`, `P/repository/`
 - `P/publisher/PagamentoPublisher.java`, `P/subscriber/AtualizacaoStatusPedidoSubscribe.java`, `P/client/`
-- `F/subscribe/PedidoPagoSubscribe.java`, `F/service/`, `F/publisher/FaturamentoPublisher.java`, `F/bucket/BucketService.java`
+- `F/domain/`, `F/application/`, `F/infrastructure/`
 - `L/subscriber/FaturamentoSubscriber.java`, `L/service/EnvioPedidoService.java`, `L/publisher/EnvioPedidoPublisher.java`
 - `icompras-servicos/database/schema.sql`
