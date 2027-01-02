@@ -34,7 +34,7 @@ Pedido, item, pagamento (chave e callback), nota fiscal, código de rastreio e s
 | 9 | Novo pagamento reabre o pedido | `POST /pedidos/pagamentos` | `REALIZADO` e nova chave, em qualquer estado | `PedidoService#adicionarNovoPagamento` |
 | 10 | Pedido pago gera nota | evento de pago | PDF no MinIO e evento `FATURADO` | `F/service/GeradorNotaFiscalService#gerar` |
 | 11 | Nota usa os dados do evento | geração do PDF | não consulta outros serviços | `F/mapper/PedidoMapper#map`, `F/service/NotaFiscalService#gerarNota` |
-| 12 | Pedido faturado gera rastreio | evento de faturado | código aleatório e evento `ENVIADO` | `L/service/EnvioPedidoService#enviar` |
+| 12 | Pedido faturado gera rastreio | evento de faturado | código aleatório e evento `ENVIADO` | `L/domain/EnvioPedido#enviar` |
 | 13 | Status vindo por evento é aplicado direto | faturados e enviados | sem conferir o estado atual | `P/service/AtualizacaoStatusPedidoService#atualizarStatus` |
 
 ## 5. Fluxos de negócio
@@ -59,8 +59,8 @@ Pedido, item, pagamento (chave e callback), nota fiscal, código de rastreio e s
 
 **Envio** (`logistica`)
 1. `FaturamentoSubscriber#listen` consome `pedidos-faturados`.
-2. `EnvioPedidoService#enviar` gera o código de rastreio.
-3. `EnvioPedidoPublisher#enviar` publica `{codigo, statusPedido: ENVIADO, codigoRastreio}` em `pedidos-enviados`.
+2. `EnvioPedidoService#enviar` cria o `EnvioPedido`, que gera o código de rastreio.
+3. `EnvioPedidoKafkaPublisher#publicar` publica `{codigo, statusPedido: ENVIADO, codigoRastreio}` em `pedidos-enviados`.
 4. `pedidos` grava status e rastreio.
 
 **Consulta**: `pedidos` lê o pedido e busca, na hora, os dados do cliente e os nomes dos produtos.
@@ -156,5 +156,5 @@ Detalhes em [faturamento](../../backend/microservices/faturamento-service/integr
 - `P/validator/PedidoValidator.java`, `P/model/`, `P/repository/`
 - `P/publisher/PagamentoPublisher.java`, `P/subscriber/AtualizacaoStatusPedidoSubscribe.java`, `P/client/`
 - `F/subscribe/PedidoPagoSubscribe.java`, `F/service/`, `F/publisher/FaturamentoPublisher.java`, `F/bucket/BucketService.java`
-- `L/subscriber/FaturamentoSubscriber.java`, `L/service/EnvioPedidoService.java`, `L/publisher/EnvioPedidoPublisher.java`
+- `L/domain/EnvioPedido.java`, `L/application/EnvioPedidoService.java`, `L/infrastructure/messaging/`
 - `icompras-servicos/database/schema.sql`

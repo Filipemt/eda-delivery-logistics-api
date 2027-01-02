@@ -14,8 +14,8 @@ Não há. O serviço não faz chamadas HTTP, e não há no repositório quem o c
 
 | Direção | Tópico | Grupo | Classe |
 |---|---|---|---|
-| consome | `icompras.pedidos-faturados` | `icompras-logistica` | `…/subscriber/FaturamentoSubscriber.java` (`listen`) |
-| publica | `icompras.pedidos-enviados` | — | `…/publisher/EnvioPedidoPublisher.java` (`enviar`) |
+| consome | `icompras.pedidos-faturados` | `icompras-logistica` | `…/infrastructure/messaging/FaturamentoSubscriber.java` (`listen`) |
+| publica | `icompras.pedidos-enviados` | — | `…/infrastructure/messaging/EnvioPedidoKafkaPublisher.java` (`publicar`) |
 
 Com `auto-offset-reset: earliest`, um grupo sem offset gravado lê o tópico desde o início. O listener não configura concorrência. Nenhum dos serviços declara os tópicos (partições, retenção) no código.
 
@@ -46,7 +46,7 @@ O que o `faturamento` publica (sem chave), segundo `AtualizacaoStatusPedidoDTO`:
 |---|---|---|
 | `codigo` | `Long` | copiado para a saída |
 | `statusPedido` | `FATURADO` ou `ENVIADO` | desserializado, não conferido |
-| `urlNotaFiscal` | `String` | repassado ao serviço, não usado |
+| `urlNotaFiscal` | `String` | desserializado, não usado |
 | `codigoRastreio` | `String` | ignorado |
 
 Nenhum campo é obrigatório. Propriedades desconhecidas são ignoradas.
@@ -72,7 +72,7 @@ Não há configuração de retry, dead letter topic, error handler, timeout pró
 | Mensagem | Resultado |
 |---|---|
 | válida, no formato do `faturamento` | publica `ENVIADO` com código de rastreio |
-| texto que não é JSON | log `ERROR` (`JsonParseException`), nada publicado |
+| texto que não é JSON | log `ERROR` (`StreamReadException`), nada publicado |
 | `codigo` não numérico (`"abc"`) | log `ERROR` (`InvalidFormatException`), nada publicado |
 | `statusPedido` fora do enum (`PAGO`) | log `ERROR` (`InvalidFormatException`), nada publicado |
 | `null` (literal JSON) | log `ERROR` (`NullPointerException`), nada publicado |

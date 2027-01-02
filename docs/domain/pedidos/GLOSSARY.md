@@ -26,7 +26,7 @@ Acompanha a compra de um cliente desde o registro até o envio: pagamento, nota 
 | Nota fiscal | PDF `notafiscal_pedido_{codigo}.pdf` guardado no MinIO | O código não mostra emissão fiscal oficial |
 | URL da nota fiscal | Link temporário para o PDF | Expira em 1 hora; `urlNotaFiscal` / `url_nf` |
 | Envio | Etapa que atribui o código de rastreio | Serviço `logistica`, sem banco |
-| Código de rastreio | `BR` + 2 letras + 9 dígitos, aleatório | `EnvioPedidoService#gerarCodigoRastreio` |
+| Código de rastreio | `BR` + 2 letras + 9 dígitos, aleatório | `EnvioPedido#gerarCodigoRastreio` |
 
 ## Relacionamentos entre conceitos
 

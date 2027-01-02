@@ -6,7 +6,7 @@ O serviço não expõe API própria: não há `@RestController` nem `@Controller
 
 ## 2. Endpoints
 
-Não há. O Tomcat sobe na porta `8084` por causa de `spring-boot-starter-web`; em execução, `GET /` respondeu `404` no formato padrão do Spring Boot. Não há Actuator nem rota de health.
+Não há. O Tomcat sobe na porta `8084` por causa de `spring-boot-starter-webmvc`; em execução, `GET /` respondeu `404` no formato padrão do Spring Boot. Não há Actuator nem rota de health.
 
 ## 3. Tratamento de erros
 
