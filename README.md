@@ -455,7 +455,7 @@ Todos os serviços stateful (`clientes`, `produtos`, `pedidos`) compartilham o m
 
 | Serviço | Regra | Erro |
 |---|---|---|
-| `clientes` | CPF deve ser válido (dígitos verificadores; `@CPF` no DTO e `Cpf#isValido` no domínio) | `400 VALIDATION_ERROR` |
+| `clientes` | CPF deve ser válido (dígitos verificadores, com a máscara `000.000.000-00`, só com o hífen ou sem máscara; `@CpfValido` nos DTOs e `Cpf#isValido` no domínio) | `400 VALIDATION_ERROR` |
 | `clientes` | CPF deve ser único (constraint `UNIQUE` + verificação app) | `409 CLIENTE_DUPLICADO` |
 | `clientes` | CPF é normalizado (remove pontuação) antes de persistir | — |
 | `clientes` | Cliente inativo (`ativo=false`) não é retornado em leituras | — |
@@ -746,7 +746,7 @@ Há somente testes unitários de domínio, com JUnit e AssertJ, sem contexto Spr
 
 | Serviço | Classes de teste (`src/test/java/.../domain/`) | Casos executados |
 |---|---|---|
-| `clientes` | `ClienteTest`, `CpfTest` | 70 |
+| `clientes` | `ClienteTest`, `CpfTest` | 75 |
 | `produtos` | `ProdutoTest` | 24 |
 | `pedidos` | `PedidoTest`, `ItemPedidoTest` | 44 |
 | `faturamento` | `PedidoTest`, `ItemPedidoTest` | 4 |
@@ -785,7 +785,8 @@ eda-delivery-logistics-api/
 │   ├── application/                # ClienteService
 │   │   └── port/                   # in/ClienteUseCase, out/ClienteRepository
 │   └── infrastructure/
-│       ├── web/                    # ClienteController, ClienteWebMapper, GlobalExceptionHandler, ErroResposta, dto/
+│       ├── web/                    # ClienteController, ClienteWebMapper, CpfValido, CpfValidoValidator,
+│       │                           # GlobalExceptionHandler, ErroResposta, dto/
 │       └── persistence/            # ClienteJpaEntity, ClienteJpaRepository, ClienteRepositoryAdapter,
 │                                   # ClientePersistenceMapper, ClienteSpecification, CpfConverter
 │
