@@ -1,0 +1,20 @@
+package com.filipecode.icompras.pedidos.infrastructure.pagamento;
+
+import com.filipecode.icompras.pedidos.application.port.out.PagamentoGateway;
+import com.filipecode.icompras.pedidos.domain.Pedido;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Component;
+
+import java.util.UUID;
+
+@Component
+@Slf4j
+public class ServicoBancarioClient implements PagamentoGateway {
+
+    @Override
+    public String solicitarPagamento(Pedido pedido) {
+        log.info("Solicitando pagamento para o pedido {}", pedido.getCodigo());
+        return UUID.randomUUID().toString();
+
+    }
+}
