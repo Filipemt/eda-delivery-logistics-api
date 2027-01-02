@@ -31,6 +31,8 @@ Não há `@ControllerAdvice`. Casos verificados em execução:
 | `POST` sem corpo multipart | `500` | formato padrão do Spring Boot |
 | `POST` com arquivo acima de 1 MB | `413` | — |
 | `POST` com cabeçalho de parte acima de 10 KB ou mais de 10000 partes | `413` | — |
+| `OPTIONS` de preflight (CORS não é configurado) | `403` | `Invalid CORS request` |
+| `TRACE` | `405` | vazio |
 | Linha da requisição acima do limite do Tomcat (cerca de 8 KB) | `414` | página do Tomcat |
 | `POST` com `Content-Type` da parte vazio | `500` | `Erro ao enviar o arquivo: <mensagem da exceção>` |
 | `POST` ou `GET` com MinIO inacessível | `500` | texto com a mensagem da exceção |

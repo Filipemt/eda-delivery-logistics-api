@@ -22,6 +22,7 @@ Consumo Kafka, geração do PDF, armazenamento e publicação dependiam diretame
 
 - O domínio é testável sem Spring, Kafka ou MinIO.
 - Há mais classes e um mapper entre o evento e o domínio.
-- Diferenças que vieram com o Spring Boot 4.1 e permanecem: respostas `404` de caminhos inexistentes não trazem mais os headers `Vary`; requisições acima dos limites, já recusadas antes, respondem `413` (antes `500`) ou `414` (antes `400`).
+- Diferenças que vieram com o Spring Boot 4.1 e permanecem: `OPTIONS` com `Accept: text/html` em caminho inexistente não traz mais o header `Allow`; requisições acima dos limites, já recusadas antes, respondem `413` (antes `500`) ou `414` (antes `400`).
+- O preflight sem CORS e o `TRACE` continuam como no Boot 3.5, por `CorsSemConfiguracaoProcessor` e `CompatibilidadeHttpConfig`, que precisam ser revistos se o CORS for configurado ou o framework atualizado.
 - `XmlConverterConfig` depende de classes do Spring marcadas para remoção.
 - Controller, casos de uso, adaptadores e subida do contexto ficam sem teste automatizado.

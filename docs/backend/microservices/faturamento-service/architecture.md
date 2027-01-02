@@ -17,15 +17,15 @@ Arquitetura hexagonal ([ADR 0004](../../../adr/0004-arquitetura-hexagonal-em-fat
 |---|---|---|
 | (raiz) | `FaturamentoApplication` | Inicialização Spring Boot |
 | `domain` | `Pedido`, `Cliente`, `ItemPedido`, `StatusPedido` | Dados da nota e nome do arquivo; sem Spring, Jackson, MinIO ou Jasper; não são persistidos |
-| `application` | `FaturamentoService`, `ArquivoService` | Casos de uso |
+| `application` | `FaturamentoService`, `ArquivoService`, `Arquivo` | Casos de uso e o arquivo que trafega entre as portas |
 | `application.port.in` | `FaturamentoUseCase`, `ArquivoUseCase` | Portas de entrada |
-| `application.port.out` | `GeradorPdfNotaFiscal`, `ArmazenamentoArquivos`, `PublicadorPedidoFaturado`, `Arquivo` | Portas de saída |
+| `application.port.out` | `GeradorPdfNotaFiscal`, `ArmazenamentoArquivos`, `PublicadorPedidoFaturado` | Portas de saída |
 | `infrastructure.kafka` | `PedidoPagoSubscribe`, `PedidoKafkaMapper`, `KafkaPublicadorPedidoFaturado` | Consumo e publicação |
 | `infrastructure.kafka.dto` | `DetalhePedidoDTO`, `DetalheItemPedidoDTO`, `AtualizacaoStatusPedidoDTO` | Formato dos eventos |
 | `infrastructure.web` | `BucketController` | Rotas `/bucket` |
 | `infrastructure.jasper` | `JasperGeradorPdfNotaFiscal` | Geração do PDF |
 | `infrastructure.minio` | `MinioArmazenamentoArquivos` | Envio de arquivos e geração de URL |
-| `infrastructure.config` | `KafkaConfig`, `BucketConfig`, `MinioProps`, `XmlConverterConfig` | Beans de Kafka, Jackson, MinIO e do conversor XML |
+| `infrastructure.config` | `KafkaConfig`, `BucketConfig`, `MinioProps`, `XmlConverterConfig`, `CompatibilidadeHttpConfig`, `CorsSemConfiguracaoProcessor` | Beans de Kafka, Jackson, MinIO e respostas HTTP mantidas como no Boot 3.5 |
 
 ## 3. Componentes principais
 
@@ -100,6 +100,8 @@ Não há dependência de persistência, segurança, Feign ou Actuator.
 - `KafkaConfig#consumerFactory` e `KafkaConfig#kafkaListener` não são usados pelo listener, que usa a fábrica autoconfigurada pelo Spring Boot. A fábrica declarada não define servidor nem desserializadores; em execução, o consumidor usou `StringDeserializer` e o servidor da propriedade. `producerFactory` e `kafkaTemplate` são os usados na publicação (inferido).
 - `KafkaConfig#objectMapper` declara o `ObjectMapper` (Jackson 2) usado no consumo e na publicação: omite campos `null` e ignora propriedades desconhecidas.
 - `XmlConverterConfig` mantém o `timestamp` em ISO-8601 nos erros em XML. Usa o suporte a Jackson 2 do Spring, marcado para remoção.
+- CORS não é configurado. `CorsSemConfiguracaoProcessor` recusa o preflight com `403` e envia os headers `Vary`, como no Spring 6.2.
+- `CompatibilidadeHttpConfig` mantém o `405` do `TRACE` sem corpo.
 
 Não há perfis Spring nem configurações por ambiente no serviço.
 
