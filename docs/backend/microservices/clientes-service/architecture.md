@@ -48,6 +48,7 @@ Java 21 e Spring Boot 4.1.4 (`clientes/pom.xml`):
 - `spring-boot-starter-webmvc`, `-data-jpa`, `-validation`, `-flyway`
 - `flyway-database-postgresql` e driver `postgresql`
 - MapStruct 1.6.0 e Lombok
+- Hibernate Validator fixado em 9.1.0.Final (ver [ADR 0002](../../../adr/0002-arquitetura-hexagonal-em-clientes.md))
 - `spring-boot-devtools` (runtime, opcional)
 - Testes: `spring-boot-starter-test`
 

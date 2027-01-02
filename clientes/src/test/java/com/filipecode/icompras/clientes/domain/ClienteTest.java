@@ -54,6 +54,18 @@ class ClienteTest {
         assertInalterado(cliente);
     }
 
+    @Test
+    void aceitaCpfSoComHifenNaCriacaoENasAtualizacoes() {
+        Cliente cliente = new Cliente("Fulano", "529982247-25", null, null, null, null, null);
+        assertThat(cliente.getCpf()).isEqualTo(Cpf.of(CPF));
+
+        cliente.atualizarDados("Fulano", "111444777-35", null, null, null, null, null);
+        assertThat(cliente.getCpf()).isEqualTo(Cpf.of("11144477735"));
+
+        cliente.atualizarDadosParciais(null, "529982247-25", null, null, null, null, null);
+        assertThat(cliente.getCpf()).isEqualTo(Cpf.of(CPF));
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"12345678900", "11111111111", "529-982.247.25"})
     void recusaCpfInvalidoNaCriacaoENasAtualizacoes(String cpf) {

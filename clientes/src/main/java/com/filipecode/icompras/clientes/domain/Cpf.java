@@ -5,7 +5,7 @@ import java.util.regex.Pattern;
 public record Cpf(String valor) {
 
     private static final String FORMATACAO = "[.\\-]";
-    private static final Pattern FORMATO = Pattern.compile("[0-9]{3}\\.[0-9]{3}\\.[0-9]{3}-[0-9]{2}|[0-9]{11}");
+    private static final Pattern FORMATO = Pattern.compile("[0-9]{3}\\.[0-9]{3}\\.[0-9]{3}-[0-9]{2}|[0-9]{9}-?[0-9]{2}");
 
     public Cpf {
         valor = normalizar(valor);

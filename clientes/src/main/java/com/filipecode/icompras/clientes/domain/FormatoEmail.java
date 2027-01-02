@@ -4,7 +4,7 @@ import java.net.IDN;
 import java.util.regex.Pattern;
 
 /**
- * Mesmo critério do @Email dos DTOs (Hibernate Validator 9.1), para o domínio não recusar nem aceitar
+ * Mesmo critério do @Email dos DTOs (Hibernate Validator 9.1.0), para o domínio não recusar nem aceitar
  * um e-mail de forma diferente da API.
  */
 final class FormatoEmail {

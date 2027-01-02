@@ -35,7 +35,7 @@ O campo `ativo` não é exposto.
 | `email` | opcional, `@Email`, máx. 150 | igual |
 | `telefone` | opcional, máx. 20 | igual |
 
-O CPF é aceito com ou sem a máscara `000.000.000-00` e é gravado só com dígitos. Espaços como separador são recusados.
+O CPF é aceito com a máscara `000.000.000-00`, só com o hífen (`000000000-00`) ou sem máscara, e é gravado só com dígitos. Espaços como separador são recusados.
 
 ## 2. Endpoints
 
