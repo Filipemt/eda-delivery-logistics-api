@@ -1,7 +1,9 @@
-package com.filipecode.icompras.logistica.publisher;
+package com.filipecode.icompras.logistica.infrastructure.messaging;
 
 import tools.jackson.databind.json.JsonMapper;
-import com.filipecode.icompras.logistica.model.enums.model.AtualizacaoEnvioPedido;
+import com.filipecode.icompras.logistica.application.port.out.EnvioPedidoPublisher;
+import com.filipecode.icompras.logistica.domain.EnvioPedido;
+import com.filipecode.icompras.logistica.infrastructure.messaging.dto.AtualizacaoEnvioPedido;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -11,7 +13,7 @@ import org.springframework.stereotype.Component;
 @Slf4j
 @Component
 @RequiredArgsConstructor
-public class EnvioPedidoPublisher {
+public class EnvioPedidoKafkaPublisher implements EnvioPedidoPublisher {
 
     private final JsonMapper jsonMapper;
     private final KafkaTemplate<String, String> kafkaTemplate;
@@ -19,7 +21,11 @@ public class EnvioPedidoPublisher {
     @Value("${icompras.config.kafka.topics.pedidos-enviados}")
     private String topico;
 
-    public void enviar(AtualizacaoEnvioPedido atualizacaoEnvioPedido) {
+    @Override
+    public void publicar(EnvioPedido envioPedido) {
+        var atualizacaoEnvioPedido = new AtualizacaoEnvioPedido(
+                envioPedido.codigoPedido(), envioPedido.statusPedido(), envioPedido.codigoRastreio());
+
         log.info("Publicando pedido enviado: {}", atualizacaoEnvioPedido);
 
         try {

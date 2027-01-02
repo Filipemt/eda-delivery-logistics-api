@@ -1,8 +1,8 @@
-package com.filipecode.icompras.logistica.subscriber;
+package com.filipecode.icompras.logistica.infrastructure.messaging;
 
 import tools.jackson.databind.json.JsonMapper;
-import com.filipecode.icompras.logistica.service.EnvioPedidoService;
-import com.filipecode.icompras.logistica.subscriber.dtos.AtualizacaoFaturamentoDTO;
+import com.filipecode.icompras.logistica.application.port.in.EnvioPedidoUseCase;
+import com.filipecode.icompras.logistica.infrastructure.messaging.dto.AtualizacaoFaturamentoDTO;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.kafka.annotation.KafkaListener;
@@ -14,7 +14,7 @@ import org.springframework.stereotype.Component;
 public class FaturamentoSubscriber {
 
     private final JsonMapper jsonMapper;
-    private final EnvioPedidoService envioPedidoService;
+    private final EnvioPedidoUseCase envioPedidoUseCase;
 
     @KafkaListener(
             groupId = "${spring.kafka.consumer.group-id}",
@@ -25,7 +25,7 @@ public class FaturamentoSubscriber {
 
         try {
             var representation = jsonMapper.readValue(json, AtualizacaoFaturamentoDTO.class);
-            envioPedidoService.enviar(representation.codigo(), representation.urlNotaFiscal());
+            envioPedidoUseCase.enviar(representation.codigo());
 
             log.info("Pedido de código {} processado com sucesso: {}", representation.codigo(), json);
         } catch (Exception e) {
