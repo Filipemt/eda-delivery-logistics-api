@@ -36,8 +36,8 @@ Acompanha a compra de um cliente desde o registro até o envio: pagamento, nota 
 
 ## Observações
 
-- "Pedido" em `faturamento` (`model/Pedido.java`) é outro formato: traz o cliente dentro e não tem status.
-- Em `faturamento`, o `codigo` do item (`model/ItemPedido.java`) é o código do produto.
+- "Pedido" em `faturamento` (`domain/Pedido.java`) é outro formato: traz o cliente dentro e não tem status.
+- Em `faturamento`, o `codigo` do item (`domain/ItemPedido.java`) é o código do produto.
 - `StatusPedido` existe em três versões: seis valores em `pedidos`, `FATURADO` em `faturamento`, `FATURADO` e `ENVIADO` em `logistica`.
 - O atributo de status chama-se `status` na entidade e no evento de pedido pago, e `statusPedido` nos eventos de faturamento e envio.
 - `total` significa o total do pedido ou o do item (`valorUnitario × quantidade`); o do item não é gravado.

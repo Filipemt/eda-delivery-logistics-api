@@ -12,15 +12,15 @@ Não há chamadas HTTP a outros microserviços, e nenhum deles chama este servi�
 
 | Operação | Método | Uso |
 |---|---|---|
-| `putObject` | `BucketService#upload` | gravar a nota (e arquivos do `POST /bucket`) |
-| `getPresignedObjectUrl` | `BucketService#getUrl` | URL de `GET` válida por 1 hora |
+| `putObject` | `MinioArmazenamentoArquivos#enviar` | gravar a nota (e arquivos do `POST /bucket`) |
+| `getPresignedObjectUrl` | `MinioArmazenamentoArquivos#obterUrl` | URL de `GET` válida por 1 hora |
 
 ## 3. Comunicação assíncrona
 
 | Direção | Tópico | Componente | Grupo | Chave |
 |---|---|---|---|---|
 | consome | `icompras.pedidos-pagos` | `PedidoPagoSubscribe#listen` | `i-compras-faturamento` | ignorada |
-| publica | `icompras.pedidos-faturados` | `FaturamentoPublisher#publicar` | — | sem chave |
+| publica | `icompras.pedidos-faturados` | `KafkaPublicadorPedidoFaturado#publicar` | — | sem chave |
 
 As mensagens são JSON em `String`. O serviço não declara os tópicos (partições, retenção).
 
@@ -95,4 +95,4 @@ Verificado em execução:
 Inferido da leitura, não executado:
 
 - falha na publicação deixa o PDF no bucket sem evento;
-- `FaturamentoPublisher` não observa o resultado de `kafkaTemplate.send`, e captura exceções; `GeradorNotaFiscalService` pode registrar "gerada com sucesso" mesmo que o evento não tenha chegado ao Kafka.
+- `KafkaPublicadorPedidoFaturado` não observa o resultado de `kafkaTemplate.send`, e captura exceções; `FaturamentoService` pode registrar "gerada com sucesso" mesmo que o evento não tenha chegado ao Kafka.

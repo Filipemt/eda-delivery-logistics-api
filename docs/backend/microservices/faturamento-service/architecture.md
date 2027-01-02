@@ -7,31 +7,34 @@
 
 Consome o evento de pedido pago, gera o PDF da nota fiscal, grava o arquivo no MinIO e publica o evento de pedido faturado com a URL do arquivo. Também expõe duas rotas HTTP de acesso direto ao bucket. Escuta na porta `8083`. Não tem banco de dados e não faz chamadas HTTP a outros microserviços.
 
-Referências: `…/subscribe/PedidoPagoSubscribe.java`, `…/service/GeradorNotaFiscalService.java`, `…/controller/BucketController.java`, `faturamento/src/main/resources/application.yml`.
+Referências: `…/infrastructure/kafka/PedidoPagoSubscribe.java`, `…/application/FaturamentoService.java`, `…/infrastructure/web/BucketController.java`, `faturamento/src/main/resources/application.yml`.
 
 ## 2. Estrutura de pacotes
+
+Arquitetura hexagonal ([ADR 0004](../../../adr/0004-arquitetura-hexagonal-em-faturamento.md)).
 
 | Pacote | Conteúdo | Responsabilidade |
 |---|---|---|
 | (raiz) | `FaturamentoApplication` | Inicialização Spring Boot |
-| `subscribe` | `PedidoPagoSubscribe` | Consumo do tópico de pedidos pagos |
-| `subscribe.representation` | `DetalhePedidoDTO`, `DetalheItemPedidoDTO` | Formato do evento recebido |
-| `mapper` | `PedidoMapper` | Conversão do evento para o modelo interno (escrito à mão) |
-| `model` | `Pedido`, `Cliente`, `ItemPedido` | Dados usados na nota; não são persistidos |
-| `service` | `GeradorNotaFiscalService`, `NotaFiscalService` | Orquestração e geração do PDF |
-| `bucket` | `BucketService`, `BucketFile` | Envio de arquivos e geração de URL no MinIO |
-| `publisher` | `FaturamentoPublisher` | Publicação do pedido faturado |
-| `dtos`, `dtos.enums` | `AtualizacaoStatusPedidoDTO`, `StatusPedido` | Formato do evento publicado |
-| `controller` | `BucketController` | Rotas `/bucket` |
-| `config`, `config.props` | `KafkaConfig`, `BucketConfig`, `MinioProps` | Beans de Kafka, Jackson e MinIO |
+| `domain` | `Pedido`, `Cliente`, `ItemPedido`, `StatusPedido` | Dados da nota e nome do arquivo; sem Spring, Jackson, MinIO ou Jasper; não são persistidos |
+| `application` | `FaturamentoService`, `ArquivoService`, `Arquivo` | Casos de uso e o arquivo que trafega entre as portas |
+| `application.port.in` | `FaturamentoUseCase`, `ArquivoUseCase` | Portas de entrada |
+| `application.port.out` | `GeradorPdfNotaFiscal`, `ArmazenamentoArquivos`, `PublicadorPedidoFaturado` | Portas de saída |
+| `infrastructure.kafka` | `PedidoPagoSubscribe`, `PedidoKafkaMapper`, `KafkaPublicadorPedidoFaturado` | Consumo e publicação |
+| `infrastructure.kafka.dto` | `DetalhePedidoDTO`, `DetalheItemPedidoDTO`, `AtualizacaoStatusPedidoDTO` | Formato dos eventos |
+| `infrastructure.web` | `BucketController` | Rotas `/bucket` |
+| `infrastructure.jasper` | `JasperGeradorPdfNotaFiscal` | Geração do PDF |
+| `infrastructure.minio` | `MinioArmazenamentoArquivos` | Envio de arquivos e geração de URL |
+| `infrastructure.config` | `KafkaConfig`, `BucketConfig`, `MinioProps`, `XmlConverterConfig`, `CompatibilidadeHttpConfig`, `CorsSemConfiguracaoProcessor` | Beans de Kafka, Jackson, MinIO e respostas HTTP mantidas como no Boot 3.5 |
 
 ## 3. Componentes principais
 
-- **`PedidoPagoSubscribe#listen`**: desserializa o JSON, converte com `PedidoMapper#map` e chama o gerador. Captura toda `Exception`.
-- **`GeradorNotaFiscalService#gerar`**: gera o PDF, envia ao bucket como `notafiscal_pedido_<codigo>.pdf`, obtém a URL e publica. Captura toda `Exception`.
-- **`NotaFiscalService#gerarNota`**: compila `reports/nota-fiscal.jrxml` a cada chamada, preenche com os dados do pedido e exporta para PDF.
-- **`BucketService`**: `upload` e `getUrl` (URL pré-assinada de `GET`, válida por 1 hora). Converte exceções em `RuntimeException`.
-- **`FaturamentoPublisher#publicar`**: monta `AtualizacaoStatusPedidoDTO` com status `FATURADO` e envia ao tópico. Captura toda `Exception`.
+- **`PedidoPagoSubscribe#listen`**: desserializa o JSON, converte com `PedidoKafkaMapper#map` e chama `FaturamentoUseCase#faturar`. Captura toda `Exception`.
+- **`FaturamentoService#faturar`**: gera o PDF, envia ao bucket com o nome de `Pedido#nomeArquivoNotaFiscal` (`notafiscal_pedido_<codigo>.pdf`), obtém a URL e publica. Captura toda `Exception`.
+- **`JasperGeradorPdfNotaFiscal#gerar`**: compila `reports/nota-fiscal.jrxml` a cada chamada, preenche com os dados do pedido e exporta para PDF. O relatório lê os itens pelos getters de `ItemPedido` (`codigo`, `nome`, `quantidade`, `valorUnitario`, `total`).
+- **`MinioArmazenamentoArquivos`**: `enviar` e `obterUrl` (URL pré-assinada de `GET`, válida por 1 hora). Converte exceções em `RuntimeException`.
+- **`ArquivoService`**: repassa as operações das rotas `/bucket` ao armazenamento.
+- **`KafkaPublicadorPedidoFaturado#publicar`**: monta `AtualizacaoStatusPedidoDTO` com status `FATURADO` e envia ao tópico. Captura toda `Exception`.
 
 ### Conteúdo do PDF (`faturamento/src/main/resources/reports/nota-fiscal.jrxml`)
 
@@ -52,22 +55,23 @@ O arquivo `reports/nota-fiscal.jasper` está versionado, mas o código usa apena
 ## 4. Fluxo de execução
 
 1. `PedidoPagoSubscribe` recebe a mensagem de `icompras.pedidos-pagos`.
-2. `PedidoMapper` monta `Pedido`, `Cliente` e `ItemPedido`.
-3. `NotaFiscalService` gera o PDF em memória.
-4. `BucketService#upload` grava o objeto; `BucketService#getUrl` gera a URL.
-5. `FaturamentoPublisher` publica o pedido faturado em `icompras.pedidos-faturados`.
+2. `PedidoKafkaMapper` monta `Pedido`, `Cliente` e `ItemPedido`.
+3. `JasperGeradorPdfNotaFiscal` gera o PDF em memória.
+4. `MinioArmazenamentoArquivos#enviar` grava o objeto; `#obterUrl` gera a URL.
+5. `KafkaPublicadorPedidoFaturado` publica o pedido faturado em `icompras.pedidos-faturados`.
 
 Não há validação dos campos recebidos em nenhum desses passos. O tratamento de falhas está em [integrations.md](integrations.md#6-tratamento-de-falhas).
 
 ## 5. Dependências
 
-Java 21 e Spring Boot 3.5.0 (`faturamento/pom.xml`):
+Java 21 e Spring Boot 4.1.4 (`faturamento/pom.xml`):
 
-- `spring-boot-starter-web` e `spring-kafka`
+- `spring-boot-starter-webmvc` e `spring-boot-starter-kafka`
+- `jackson-datatype-jdk8` e `jackson-datatype-jsr310` (Jackson 2, usado pelo `ObjectMapper` do serviço; o Spring MVC usa Jackson 3)
 - `io.minio:minio` 8.5.17
 - JasperReports 7.0.6 (`jasperreports`, `jasperreports-pdf`)
 - Lombok
-- Testes: `spring-boot-starter-test`, `spring-kafka-test`
+- Testes: `spring-boot-starter-test`
 
 Não há dependência de persistência, segurança, Feign ou Actuator.
 
@@ -78,6 +82,10 @@ Não há dependência de persistência, segurança, Feign ou Actuator.
 | Propriedade | Valor |
 |---|---|
 | `server.port` | `8083` |
+| `server.tomcat.max-parameter-count` | `10000` |
+| `server.tomcat.max-part-count` | `-1` (sem limite) |
+| `server.tomcat.max-part-header-size` | `10KB` |
+| `spring.jackson.datatype.datetime.write-dates-as-timestamps` | `true` (mantém o `timestamp` numérico nos erros em JSON) |
 | `spring.kafka.bootstrap-servers` | `http://localhost:29092` |
 | `spring.kafka.consumer.group-id` | `icompras-faturamento` (sem efeito, ver abaixo) |
 | `spring.kafka.consumer.auto-offset-reset` | `earliest` |
@@ -90,15 +98,18 @@ Não há dependência de persistência, segurança, Feign ou Actuator.
 - O consumidor usa o grupo `i-compras-faturamento`, definido em `@KafkaListener(groupId = ...)`, que prevalece sobre a propriedade (verificado em execução).
 - `spring.application` está escrito como `name=faturamento` (com `=`), então `spring.application.name` não é definido (inferido; o nome não aparece nos logs).
 - `KafkaConfig#consumerFactory` e `KafkaConfig#kafkaListener` não são usados pelo listener, que usa a fábrica autoconfigurada pelo Spring Boot. A fábrica declarada não define servidor nem desserializadores; em execução, o consumidor usou `StringDeserializer` e o servidor da propriedade. `producerFactory` e `kafkaTemplate` são os usados na publicação (inferido).
-- `KafkaConfig#objectMapper` declara o `ObjectMapper` do serviço: omite campos `null` e ignora propriedades desconhecidas.
+- `KafkaConfig#objectMapper` declara o `ObjectMapper` (Jackson 2) usado no consumo e na publicação: omite campos `null` e ignora propriedades desconhecidas.
+- `XmlConverterConfig` mantém o `timestamp` em ISO-8601 nos erros em XML. Usa o suporte a Jackson 2 do Spring, marcado para remoção.
+- CORS não é configurado. `CorsSemConfiguracaoProcessor` recusa o preflight com `403` e envia os headers `Vary`, como no Spring 6.2.
+- `CompatibilidadeHttpConfig` mantém o `405` do `TRACE` sem corpo.
 
 Não há perfis Spring nem configurações por ambiente no serviço.
 
 ## 7. Observações técnicas
 
-- **O JAR empacotado não gera notas** (verificado com `java -jar`): `NotaFiscalService` usa `logo.getFile()`, que lança `FileNotFoundException` para recurso dentro do JAR. Com `./mvnw spring-boot:run` a geração funciona.
+- **O JAR empacotado não gera notas** (verificado com `java -jar`): `JasperGeradorPdfNotaFiscal` usa `logo.getFile()`, que lança `FileNotFoundException` para recurso dentro do JAR. Com `./mvnw spring-boot:run` a geração funciona.
 - O serviço não cria o bucket; sem ele o envio falha com "The specified bucket does not exist" (verificado em execução).
 - Os logs incluem o JSON recebido e o `toString` do pedido (nome, CPF, endereço, e-mail, telefone) e o JSON publicado com a URL pré-assinada.
 - Não há autenticação nem autorização nas rotas HTTP.
 - Cada PDF com o logotipo teve cerca de 4,6 MB nos testes.
-- Único teste existente: `FaturamentoApplicationTests#contextLoads`.
+- Há apenas testes unitários de domínio (`PedidoTest`, `ItemPedidoTest`).
