@@ -4,7 +4,7 @@
 
 API REST do cadastro de clientes. Base: `http://localhost:8082/clientes`. JSON na entrada e na saída. Sem autenticação ou autorização.
 
-Referências: `ClienteController`, DTOs em `controller/dto` e `GlobalExceptionHandler`.
+Referências: `ClienteController`, DTOs em `infrastructure/web/dto` e `GlobalExceptionHandler`.
 
 ### Resposta de cliente (`ClienteResponse`)
 
