@@ -25,11 +25,16 @@ Arquitetura hexagonal ([ADR 0005](../../../adr/0005-arquitetura-hexagonal-em-ped
 | `infrastructure.feign` | `ClientesClient`, `ProdutosClient`, adapters, `dto` | Chamadas a `clientes` e `produtos` |
 | `infrastructure.pagamento` | `ServicoBancarioClient` | Stub bancário |
 | `infrastructure.persistence` | `PedidoJpaEntity`, `ItemPedidoJpaEntity`, repositórios Spring Data, `PedidoRepositoryAdapter` | Acesso a dados |
-| `infrastructure.config` | `ClientsConfig`, `KafkaConfig` | Feign e Kafka |
+| `infrastructure.config` | `ClientsConfig`, `KafkaConfig`, `CompatibilidadeHttpConfig`, `CorsSemConfiguracaoProcessor` | Feign, Kafka e respostas HTTP mantidas como antes do Boot 4 |
 
 ## 3. Componentes principais
 
-- **`PedidoService`**: `criarPedido`, `atualizarStatusPagamento`, `adicionarNovoPagamento` e `carregarDadosCompletosPedido`. Implementa `PedidoUseCase`, com também `atualizarStatus`. `criarPedido`, `adicionarNovoPagamento` e `atualizarStatus` são `@Transactional`; os outros dois não declaram transação.
+- **`PedidoService`**: implementa `PedidoUseCase`, com cinco operações:
+  - `criarPedido` (`@Transactional`);
+  - `adicionarNovoPagamento` (`@Transactional`);
+  - `atualizarStatus` (`@Transactional`);
+  - `atualizarStatusPagamento` (sem transação: o evento é publicado antes de o status ser gravado);
+  - `carregarDadosCompletosPedido` (sem transação).
 - **`PedidoValidator`**: chama `clientes` e `produtos`, um item por vez.
 - **`ServicoBancarioClient`**: stub. Não chama nada externo; devolve um `UUID` aleatório como chave de pagamento.
 - **`PagamentoPublisher`**: serializa o pedido e envia ao tópico de pedidos pagos. Captura os erros e não os propaga.
@@ -87,7 +92,9 @@ Não há dependência de segurança, Bean Validation, Flyway, Actuator ou circui
 
 Não há perfis Spring nem configurações por ambiente.
 
-O JSON usa o Jackson 3 (`JsonMapper` do Spring Boot), configurado em `spring.jackson` para se comportar como o Jackson 2: `use-jackson2-defaults`, omissão de campos nulos (`default-property-inclusion: non_null`), campos desconhecidos ignorados e datas como número (o `timestamp` das respostas de erro). Vale para HTTP, Feign e Kafka.
+O JSON usa o Jackson 3 (`JsonMapper` do Spring Boot), configurado em `spring.jackson` para se comportar como o Jackson 2: `use-jackson2-defaults`, omissão de campos nulos (`default-property-inclusion: non_null`), campos desconhecidos ignorados e datas como número (o `timestamp` das respostas de erro). A leitura é limitada a 1000 níveis de aninhamento e 20.000.000 de caracteres por string (`spring.jackson.factory.constraints.read`). Vale para HTTP, Feign e Kafka.
+
+Não há CORS configurado: o preflight é recusado com `403` e o `TRACE` responde `405` sem corpo, como no Spring Boot 3.5 (`CompatibilidadeHttpConfig`).
 
 ## 7. Observações técnicas
 
