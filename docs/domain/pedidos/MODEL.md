@@ -2,7 +2,7 @@
 
 > `P/`, `F/` e `L/` abreviam `pedidos/`, `faturamento/` e `logistica/` + `src/main/java/com/filipecode/icompras/<serviço>/`.
 >
-> O comportamento de `pedidos` foi conferido em execução. O de `faturamento` e `logistica` foi **apenas lido no código**; as mensagens deles foram simuladas.
+> Cada serviço foi conferido em execução **isoladamente**, com as mensagens dos outros simuladas. O fluxo integrado, com os três juntos, não foi executado.
 
 ## 1. Visão geral
 
@@ -119,6 +119,17 @@ Comportamentos atuais, sem juízo de qual deveria ser a regra.
 9. **Eventos fora de ordem regridem o status:** `ENVIADO` seguido de `FATURADO` resultou em `FATURADO`.
 10. **Evento sem `statusPedido` apaga o status.**
 11. **Aprovação não limpa `observacoes`** de uma recusa anterior.
+
+### Conferidos em execução (`faturamento` e `logistica`, isolados)
+
+1. **O status recebido não é conferido:** uma mensagem desserializada em `pedidos-pagos` gera nota, e uma em `pedidos-faturados` gera evento `ENVIADO`.
+2. **Eventos incompletos seguem adiante:** sem `codigo`, o PDF sai como `notafiscal_pedido_null.pdf`; `{}` em `pedidos-faturados` publica `ENVIADO` sem `codigo`; `itens: []` gera nota em branco e publica `FATURADO`.
+3. **Mensagem inválida só gera log**, sem nova tentativa nem fila de descarte.
+4. **Reentrega ou duplicata** sobrescreve o PDF ou gera outro código de rastreio.
+5. **O JAR empacotado de `faturamento` não gera a nota** (`FileNotFoundException` ao ler o logo); com `spring-boot:run` gera.
+6. **O bucket não é criado pelo serviço;** precisa existir antes.
+
+Detalhes em [faturamento](../../backend/microservices/faturamento-service/integrations.md) e [logistica](../../backend/microservices/logistica-service/integrations.md).
 
 ### Inferidos da leitura (não executados)
 
