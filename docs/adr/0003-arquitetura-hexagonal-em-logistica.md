@@ -15,7 +15,7 @@ A geração do rastreio estava em um serviço preso ao Spring e dependia direto 
 - Porta de entrada `EnvioPedidoUseCase` e porta de saída `EnvioPedidoPublisher`.
 - `EnvioPedido` não valida o código do pedido: uma mensagem sem `codigo` continua gerando o evento de envio, como antes.
 - Sem Value Object para o código de rastreio, domain services ou eventos de domínio.
-- O serviço passa a Spring Boot 4.1.4 e Jackson 3, com o `JsonMapper` partindo dos padrões do Jackson 2.
+- O serviço passa a Spring Boot 4.1.4 e Jackson 3, com o `JsonMapper` partindo dos padrões do Jackson 2. Os limites de leitura de aninhamento (1000) e de string (20.000.000) são definidos à parte, porque esses padrões não os incluem.
 - Tópicos, grupo, chave e JSON não mudam.
 - Os testes anteriores foram removidos; por ora há apenas testes unitários de domínio.
 

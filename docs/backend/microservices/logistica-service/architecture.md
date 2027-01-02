@@ -72,7 +72,7 @@ Não há perfis Spring nem arquivos de configuração por ambiente.
 | Bean | Situação |
 |---|---|
 | `producerFactory` e `kafkaTemplate` | usados na publicação; só definem servidor e serializadores |
-| `jsonMapper` | parte dos padrões do Jackson 2 (`builderWithJackson2Defaults`), omite `null` na saída e ignora propriedades desconhecidas na entrada |
+| `jsonMapper` | parte dos padrões do Jackson 2, limita a leitura a 1000 níveis de aninhamento e 20.000.000 de caracteres por string, omite `null` na saída e ignora propriedades desconhecidas na entrada |
 
 O consumidor usa a fábrica auto-configurada do Spring Boot, com as propriedades do `application.yml`.
 
