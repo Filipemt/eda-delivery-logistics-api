@@ -1,27 +1,17 @@
-# API — [Nome do microserviço]
+# API — logistica
 
 ## 1. Visão geral
 
-Descrição da API e sua finalidade.
+O serviço não expõe API própria: não há `@RestController` nem `@Controller` no código. A comunicação é feita só por Kafka (ver [integrations.md](integrations.md)).
 
 ## 2. Endpoints
 
-Para cada endpoint:
-
-- Método HTTP.
-- Rota.
-- Descrição.
-- Parâmetros.
-- Payload de entrada.
-- Resposta.
-- Códigos HTTP.
-- Autenticação e autorização.
-- Regras de negócio envolvidas.
+Não há. O Tomcat sobe na porta `8084` por causa de `spring-boot-starter-web`; em execução, `GET /` respondeu `404` no formato padrão do Spring Boot. Não há Actuator nem rota de health.
 
 ## 3. Tratamento de erros
 
-Documentar os erros e suas respectivas respostas.
+Não há tratamento de erros HTTP no código. Os erros de mensagem estão em [integrations.md](integrations.md#6-tratamento-de-falhas).
 
 ## 4. Observações
 
-Registrar particularidades da API.
+Não há autenticação nem autorização configurada.
