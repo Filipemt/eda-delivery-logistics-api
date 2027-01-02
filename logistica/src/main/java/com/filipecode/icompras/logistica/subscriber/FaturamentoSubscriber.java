@@ -1,6 +1,6 @@
 package com.filipecode.icompras.logistica.subscriber;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import com.filipecode.icompras.logistica.service.EnvioPedidoService;
 import com.filipecode.icompras.logistica.subscriber.dtos.AtualizacaoFaturamentoDTO;
 import lombok.RequiredArgsConstructor;
@@ -13,7 +13,7 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class FaturamentoSubscriber {
 
-    private final ObjectMapper objectMapper;
+    private final JsonMapper jsonMapper;
     private final EnvioPedidoService envioPedidoService;
 
     @KafkaListener(
@@ -24,7 +24,7 @@ public class FaturamentoSubscriber {
         log.info("Recebendo pedido para envio: {}", json);
 
         try {
-            var representation = objectMapper.readValue(json, AtualizacaoFaturamentoDTO.class);
+            var representation = jsonMapper.readValue(json, AtualizacaoFaturamentoDTO.class);
             envioPedidoService.enviar(representation.codigo(), representation.urlNotaFiscal());
 
             log.info("Pedido de código {} processado com sucesso: {}", representation.codigo(), json);

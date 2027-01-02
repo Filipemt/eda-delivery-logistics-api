@@ -1,6 +1,6 @@
 package com.filipecode.icompras.logistica.publisher;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import com.filipecode.icompras.logistica.model.enums.model.AtualizacaoEnvioPedido;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -13,7 +13,7 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class EnvioPedidoPublisher {
 
-    private final ObjectMapper objectMapper;
+    private final JsonMapper jsonMapper;
     private final KafkaTemplate<String, String> kafkaTemplate;
 
     @Value("${icompras.config.kafka.topics.pedidos-enviados}")
@@ -23,7 +23,7 @@ public class EnvioPedidoPublisher {
         log.info("Publicando pedido enviado: {}", atualizacaoEnvioPedido);
 
         try {
-            var json = objectMapper.writeValueAsString(atualizacaoEnvioPedido);
+            var json = jsonMapper.writeValueAsString(atualizacaoEnvioPedido);
             kafkaTemplate.send(topico, "Dados pedido enviado", json);
             log.info("Pedido publicado com sucesso: {}, codigo de rastreio: {}", json, atualizacaoEnvioPedido.codigoRastreio());
         } catch (Exception e) {
