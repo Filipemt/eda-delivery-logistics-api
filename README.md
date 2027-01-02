@@ -60,7 +60,19 @@ Sistema de gerenciamento de pedidos de e-commerce construído com arquitetura de
 └─────────────────────────────────────────────────────────────┘
 ```
 
-> **Nota:** O "Serviço Bancário" é um **stub in-process** (`@Component ServicoBancarioClient`) que retorna um UUID aleatório. O recebimento de confirmação de pagamento ocorre via webhook HTTP (`POST /pedidos/callback-pagamentos`).
+> **Nota:** O "Serviço Bancário" é um **stub in-process** (`@Component ServicoBancarioClient`, que implementa a porta `PagamentoGateway`) que retorna um UUID aleatório. O recebimento de confirmação de pagamento ocorre via webhook HTTP (`POST /pedidos/callback-pagamentos`).
+
+### Arquitetura interna dos serviços
+
+Os cinco serviços seguem a arquitetura hexagonal, com três camadas:
+
+| Pacote | Conteúdo | Depende de |
+|---|---|---|
+| `domain` | Regras de negócio, sem anotações de Spring, JPA ou Jackson | nada do serviço |
+| `application` | Casos de uso e portas (`port/in`, `port/out`) | `domain` |
+| `infrastructure` | Adaptadores (web, Kafka, Feign, persistência, MinIO, Jasper) e configuração | `application` e `domain` |
+
+As decisões de cada serviço estão em [`docs/adr/`](./docs/adr/) e o detalhe dos componentes em [`docs/backend/microservices/`](./docs/backend/microservices/).
 
 ### Diagrama Visual
 
@@ -73,30 +85,31 @@ O projeto inclui uma imagem de arquitetura em [`arquiteura-microservices.jpg`](.
 | Categoria | Tecnologia |
 |---|---|
 | Linguagem | Java 21 |
-| Framework | Spring Boot 3.5.0 / 4.1.0 |
+| Framework | Spring Boot 4.1.4 |
 | Build | Maven 3.9.16 |
 | Message Broker | Apache Kafka (Confluent 7.2.15) |
 | Coord. do Broker | Apache Zookeeper (Confluent 7.2.15) |
 | Banco de Dados | PostgreSQL 17.4 |
-| ORM | Spring Data JPA / Hibernate 6 |
+| ORM | Spring Data JPA / Hibernate 7 |
 | Migrações | Flyway 12.4.0 (apenas `clientes` e `produtos`) |
 | Object Storage | MinIO (S3-compatível) |
 | Geração de PDF | JasperReports 7.0.6 |
-| Chamadas Síncronas | Spring Cloud OpenFeign 2025.0.0 (apenas `pedidos`) |
+| Chamadas Síncronas | Spring Cloud OpenFeign (Spring Cloud 2025.1.6, apenas `pedidos`) |
 | Mapeamento de Objetos | MapStruct 1.6.0 (apenas `clientes`, `produtos`, `pedidos`) |
 | Boilerplate | Lombok 1.18.x |
-| Validação | Jakarta Bean Validation + Hibernate Validator |
-| Testes | JUnit 5, Mockito 5.x, Spring Boot Test, AssertJ |
+| Validação | Jakarta Bean Validation + Hibernate Validator (DTOs HTTP) e invariantes no domínio |
+| JSON | Jackson 3; o `faturamento` usa Jackson 2 no Kafka |
+| Testes | JUnit 6 (Jupiter) e AssertJ, só de domínio |
 
 ### Versões por Serviço
 
 | Serviço | Spring Boot | groupId | Dependências Notáveis |
 |---|---|---|---|
-| `clientes` | **4.1.0** | `com.filipecode.icompras` | MapStruct, Flyway, Bean Validation |
-| `produtos` | **4.1.0** | `com.filipecode.icompras` | MapStruct, Flyway, Bean Validation |
-| `pedidos` | **3.5.0** | `io.github.cursodsousa.icompras` | OpenFeign, spring-kafka, spring-kafka-test |
-| `faturamento` | **3.5.0** | `com.filipecode.icompras` | MinIO 8.5.17, JasperReports 7.0.6, spring-kafka |
-| `logistica` | **3.5.0** | `com.filipecode.icompras` | spring-kafka, spring-kafka-test |
+| `clientes` | **4.1.4** | `com.filipecode.icompras` | MapStruct, Flyway, Bean Validation |
+| `produtos` | **4.1.4** | `com.filipecode.icompras` | MapStruct, Flyway, Bean Validation |
+| `pedidos` | **4.1.4** | `io.github.cursodsousa.icompras` | OpenFeign, MapStruct, `spring-boot-starter-kafka` |
+| `faturamento` | **4.1.4** | `com.filipecode.icompras` | MinIO 8.5.17, JasperReports 7.0.6, `spring-boot-starter-kafka` |
+| `logistica` | **4.1.4** | `com.filipecode.icompras` | `spring-boot-starter-kafka` |
 
 ---
 
@@ -222,7 +235,7 @@ REALIZADO ──(pagamento OK)──▶ PAGO ──(NF gerada)──▶ FATURADO
 - **Sem chave de partição por pedido:** todos os eventos usam chaves constantes, então todos caem na mesma partição. Isso preserva ordenação global, mas não aproveita paralelismo por pedido.
 - **Fan-out em `pedidos-faturados`:** o mesmo evento é consumido por dois grupos independentes (`logistica` e `pedidos`), cada um recebendo sua própria cópia.
 - **Sem resiliência avançada:** não há `DefaultErrorHandler`, DLQ (Dead Letter Queue), retry/backoff ou guard de idempotência. Exceções são engolidas com `log.error`, e o offset é commitado mesmo em falha.
-- **Sem Schema Registry:** os contratos são duplicados manualmente em cada serviço (records independentes). Toleração a mudanças vem de `FAIL_ON_UNKNOWN_PROPERTIES=false` no `ObjectMapper`.
+- **Sem Schema Registry:** os contratos são duplicados manualmente em cada serviço (records independentes). A tolerância a campos novos vem de ignorar propriedades desconhecidas na configuração do Jackson (`spring.jackson` em `pedidos`, `KafkaConfig` em `faturamento` e `logistica`).
 - **Serialização:** `StringSerializer` / `StringDeserializer`; os payloads são JSON strings desserializados manualmente nos listeners.
 - **Criação de tópicos:** não há beans `NewTopic` / `KafkaAdmin`; a criação é feita pelo broker (auto-create habilitado por padrão no Confluent).
 
@@ -262,11 +275,11 @@ Publicado por `pedidos` (PagamentoPublisher). Consumi por `faturamento` (PedidoP
 }
 ```
 
-> O campo `total` em cada item é **calculado** no produtor (`DetalheItemPedidoDTO.getTotal()` = `valorUnitario × quantidade`).
+> O campo `total` em cada item é **calculado** no produtor (`ItemPedido#getTotal` = `valorUnitario × quantidade`).
 
 ### `icompras.pedidos-faturados`
 
-Publicado por `faturamento` (FaturamentoPublisher). Consumi por `logistica` e `pedidos`.
+Publicado por `faturamento` (KafkaPublicadorPedidoFaturado). Consumi por `logistica` e `pedidos`.
 
 ```json
 {
@@ -280,7 +293,7 @@ Publicado por `faturamento` (FaturamentoPublisher). Consumi por `logistica` e `p
 
 ### `icompras.pedidos-enviados`
 
-Publicado por `logistica` (EnvioPedidoPublisher). Consumi por `pedidos`.
+Publicado por `logistica` (EnvioPedidoKafkaPublisher). Consumi por `pedidos`.
 
 ```json
 {
@@ -434,7 +447,7 @@ Todos os serviços stateful (`clientes`, `produtos`, `pedidos`) compartilham o m
 | `produtos` | `HttpMessageNotReadableException` | `400` | `VALIDATION_ERROR` | `null` |
 | `produtos` | `ProdutoNaoEncontradoException` | `404` | `PRODUTO_NOT_FOUND` | `codigo` |
 | `pedidos` | `ValidationException` | `400` | `VALIDATION_ERROR` | `codigoCliente` / `codigoProduto` |
-| `pedidos` | `ItemNaoEncontradoException` | `400` | `ITEM_NOT_FOUND` | `codigoPedido` |
+| `pedidos` | `PedidoNaoEncontradoException` | `400` | `ITEM_NOT_FOUND` | `codigoPedido` |
 
 > **Nota:** `faturamento` e `logistica` não possuem tratamento de exceções HTTP estruturado — retornam `500` com mensagem de texto puro ou engolim exceções via log.
 
@@ -442,11 +455,11 @@ Todos os serviços stateful (`clientes`, `produtos`, `pedidos`) compartilham o m
 
 | Serviço | Regra | Erro |
 |---|---|---|
-| `clientes` | CPF deve ser válido (dígitos verificadores via `@CPF`) | `400 VALIDATION_ERROR` |
+| `clientes` | CPF deve ser válido (dígitos verificadores; `@CPF` no DTO e `Cpf#isValido` no domínio) | `400 VALIDATION_ERROR` |
 | `clientes` | CPF deve ser único (constraint `UNIQUE` + verificação app) | `409 CLIENTE_DUPLICADO` |
 | `clientes` | CPF é normalizado (remove pontuação) antes de persistir | — |
 | `clientes` | Cliente inativo (`ativo=false`) não é retornado em leituras | — |
-| `produtos` | `valorUnitario` deve ser positivo (`@Positive`) | `400 VALIDATION_ERROR` |
+| `produtos` | `valorUnitario` deve ser positivo (`@Positive` no DTO e validação em `Produto`) | `400 VALIDATION_ERROR` |
 | `produtos` | Produto inativo (`ativo=false`) não é retornado em leituras | — |
 | `pedidos` | Cliente e produtos devem existir (validação via Feign, 404 → `ValidationException`) | `400 VALIDATION_ERROR` |
 | `pedidos` | `total` é calculado como `Σ (valorUnitario × quantidade)` | — |
@@ -566,7 +579,7 @@ Os serviços `clientes` e `produtos` usam Flyway para gerenciar o schema:
 
 ### Pré-requisitos
 
-- **Java 21+**
+- **JDK 21** (o `faturamento` não compila com o JDK 25)
 - **Docker** e **Docker Compose**
 - **Maven 3.9+** (ou usar o wrapper `./mvnw` incluído)
 
@@ -727,24 +740,19 @@ curl http://localhost:8080/pedidos/1
 
 ## Testes
 
+Há somente testes unitários de domínio, com JUnit e AssertJ, sem contexto Spring. Eles não precisam de Postgres, Kafka nem MinIO.
+
 ### Cobertura por Serviço
 
-| Serviço | Testes Unitários | Testes de Integração | WebMvc Tests | Total |
-|---|---|---|---|---|
-| `clientes` | `ClienteServiceTest` (10 testes)<br>`ClienteTest` (6 testes) | `ClienteSpecificationIntegrationTest` (4 testes) | `ClienteControllerTest` (10 testes) | ~21 |
-| `produtos` | `ProdutoServiceTest` (7 testes)<br>`ProdutoTest` (4 testes) | `ProdutoSpecificationIntegrationTest` (3 testes) | `ProdutoControllerTest` (10 testes) | ~15 |
-| `pedidos` | — | `PedidosApplicationTests` (1 smoke) | — | 1 |
-| `faturamento` | — | `FaturamentoApplicationTests` (1 smoke) | — | 1 |
-| `logistica` | — | `LogisticaApplicationTests` (1 smoke) | — | 1 |
-
-### Estratégia de Testes
-
-| Tipo | Ferramenta | Descrição |
+| Serviço | Classes de teste (`src/test/java/.../domain/`) | Casos executados |
 |---|---|---|
-| **Unitário (domínio)** | JUnit 5 puro | Testa regras de negócio das entidades e Value Objects (`Cliente`, `Produto`, `Cpf`) |
-| **Unitário (serviço)** | Mockito + `MockitoExtension` | Testa serviços com repositórios mockados; usa o mapper MapStruct real via `Mappers.getMapper()` |
-| **Slice Web** | `@WebMvcTest` + `MockMvc` + `@MockitoBean` | Testa controllers isoladamente com serviço mockado; verifica status HTTP e formato JSON |
-| **Integração (spec)** | `@SpringBootTest` + repositório real | Testa JPA Specifications contra PostgreSQL real; usa `@Transactional` para rollback |
+| `clientes` | `ClienteTest`, `CpfTest` | 70 |
+| `produtos` | `ProdutoTest` | 24 |
+| `pedidos` | `PedidoTest`, `ItemPedidoTest` | 44 |
+| `faturamento` | `PedidoTest`, `ItemPedidoTest` | 4 |
+| `logistica` | `EnvioPedidoTest` | 5 |
+
+Em testes parametrizados, cada combinação de argumentos conta como um caso.
 
 ### Executar Testes
 
@@ -753,256 +761,93 @@ curl http://localhost:8080/pedidos/1
 cd <serviço> && ./mvnw test
 ```
 
-> **Atenção:** Os testes de integração (`*IntegrationTest`, `*ApplicationTests`) de `clientes` e `produtos` requerem que o **PostgreSQL esteja rodando** em `localhost:5555` com o database correspondente criado. Sem Testcontainers, o build falha se a infraestrutura não estiver ativa.
-
-### Detalhes Relevantes
-
-- **Sem Testcontainers:** todos os testes que dependem de banco usam o PostgreSQL local de desenvolvimento.
-- **`@WebMvcTest`:** usa `@MockitoBean` (Spring Boot 4.x) para substituir o serviço por um mock.
-- **Rollback via transação:** testes de integração usam `@Transactional` para reverter alterações automaticamente.
-- **Smoke tests:** `pedidos`, `faturamento` e `logistica` possuem apenas `contextLoads()` (verifica se o contexto Spring sobe corretamente).
+Controllers, casos de uso, persistência, mensageria, integrações e a subida do contexto Spring não têm teste automatizado.
 
 ---
 
 ## Estrutura do Projeto
 
+Os caminhos Java abaixo ficam em `<serviço>/src/main/java/com/filipecode/icompras/<serviço>/`.
+
 ```text
 eda-delivery-logistics-api/
 ├── README.md                       # Documentação principal
-├── .gitignore                      # Ignora Maven, IDE e volumes Docker
-├── arquitetura-microservices.jpg   # Diagrama de arquitetura
+├── AGENTS.md                       # Regras para agentes de código
+├── arquiteura-microservices.jpg    # Diagrama de arquitetura
+├── docs/
+│   ├── adr/                        # Decisões de arquitetura
+│   ├── backend/microservices/      # API, arquitetura, integrações e persistência
+│   └── domain/                     # Modelos e glossários
 │
 ├── clientes/                       # Microsserviço de Clientes (:8082)
-│   ├── pom.xml
-│   └── src/
-│       ├── main/
-│       │   ├── java/com/filipecode/icompras/clientes/
-│       │   │   ├── ClientesApplication.java
-│       │   │   ├── controller/
-│       │   │   │   ├── ClienteController.java
-│       │   │   │   └── dto/
-│       │   │   │       ├── ClienteRequest.java
-│       │   │   │       ├── ClientePatchRequest.java
-│       │   │   │       ├── ClienteResponse.java
-│       │   │   │       └── FiltroCliente.java
-│       │   │   ├── exception/
-│       │   │   │   ├── GlobalExceptionHandler.java
-│       │   │   │   ├── ClienteNaoEncontradoException.java
-│       │   │   │   └── ClienteJaExistenteException.java
-│       │   │   ├── mapper/
-│       │   │   │   └── ClienteMapper.java
-│       │   │   ├── model/
-│       │   │   │   ├── Cliente.java                 # Entidade JPA
-│       │   │   │   ├── ErroResposta.java
-│       │   │   │   └── valueObject/
-│       │   │   │       ├── Cpf.java                  # Value Object
-│       │   │   │       └── CpfConverter.java         # JPA Converter
-│       │   │   ├── repository/
-│       │   │   │   └── ClienteRepository.java
-│       │   │   ├── service/
-│       │   │   │   └── ClienteService.java
-│       │   │   └── specification/
-│       │   │       └── ClienteSpecification.java
-│       │   └── resources/
-│       │       ├── application.yml
-│       │       └── db/migration/                     # Flyway
-│       │           ├── V1__create_cliente_table.sql
-│       │           ├── V2__seed_cliente.sql
-│       │           └── V3__add_search_indexes.sql
-│       └── test/
-│           └── java/com/filipecode/icompras/clientes/
-│               ├── ClientesApplicationTests.java
-│               ├── controller/ClienteControllerTest.java
-│               ├── model/ClienteTest.java
-│               ├── service/ClienteServiceTest.java
-│               └── specification/ClienteSpecificationIntegrationTest.java
+│   ├── ClientesApplication.java
+│   ├── domain/                     # Cliente, Cpf, FormatoEmail, exceções
+│   ├── application/                # ClienteService
+│   │   └── port/                   # in/ClienteUseCase, out/ClienteRepository
+│   └── infrastructure/
+│       ├── web/                    # ClienteController, ClienteWebMapper, GlobalExceptionHandler, ErroResposta, dto/
+│       └── persistence/            # ClienteJpaEntity, ClienteJpaRepository, ClienteRepositoryAdapter,
+│                                   # ClientePersistenceMapper, ClienteSpecification, CpfConverter
 │
 ├── produtos/                       # Microsserviço de Produtos (:8081)
-│   ├── pom.xml
-│   └── src/
-│       ├── main/
-│       │   ├── java/com/filipecode/icompras/produtos/
-│       │   │   ├── ProdutosApplication.java
-│       │   │   ├── controller/
-│       │   │   │   ├── ProdutoController.java
-│       │   │   │   └── dto/
-│       │   │   │       ├── ProdutoRequest.java
-│       │   │   │       ├── ProdutoPatchRequest.java
-│       │   │   │       ├── ProdutoResponse.java
-│       │   │   │       └── FiltroProduto.java
-│       │   │   ├── exception/
-│       │   │   │   ├── GlobalExceptionHandler.java
-│       │   │   │   └── ProdutoNaoEncontradoException.java
-│       │   │   ├── mapper/
-│       │   │   │   └── ProdutoMapper.java
-│       │   │   ├── model/
-│       │   │   │   ├── Produto.java                  # Entidade JPA
-│       │   │   │   └── ErroResposta.java
-│       │   │   ├── repository/
-│       │   │   │   └── ProdutoRepository.java
-│       │   │   ├── service/
-│       │   │   │   └── ProdutoService.java
-│       │   │   └── specification/
-│       │   │       └── ProdutoSpecification.java
-│       │   └── resources/
-│       │       ├── application.yml
-│       │       └── db/migration/                     # Flyway
-│       │           ├── V1__create_produto_table.sql
-│       │           ├── V2__seed_produto.sql
-│       │           └── V3__add_search_indexes.sql
-│       └── test/
-│           └── java/com/filipecode/icompras/produtos/
-│               ├── ProdutosApplicationTests.java
-│               ├── controller/ProdutoControllerTest.java
-│               ├── model/ProdutoTest.java
-│               ├── service/ProdutoServiceTest.java
-│               └── specification/ProdutoSpecificationIntegrationTest.java
+│   ├── ProdutosApplication.java
+│   ├── domain/                     # Produto, ProdutoNaoEncontradoException
+│   ├── application/                # ProdutoService
+│   │   └── port/                   # in/ProdutoUseCase, out/ProdutoRepository
+│   └── infrastructure/
+│       ├── web/                    # ProdutoController, ProdutoWebMapper, GlobalExceptionHandler, ErroResposta, dto/
+│       └── persistence/            # ProdutoJpaEntity, ProdutoJpaRepository, ProdutoRepositoryAdapter,
+│                                   # ProdutoPersistenceMapper, ProdutoSpecification
 │
-├── pedidos/                        # Microsserviço de Pedidos (:8080) — Orquestrador
-│   ├── pom.xml
-│   └── src/
-│       ├── main/
-│       │   ├── java/com/filipecode/icompras/pedidos/
-│       │   │   ├── PedidosApplication.java
-│       │   │   ├── client/                          # Feign clients
-│       │   │   │   ├── ClientesClient.java
-│       │   │   │   ├── ProdutosClient.java
-│       │   │   │   ├── ServicoBancarioClient.java   # Stub in-process
-│       │   │   │   └── dto/
-│       │   │   │       ├── ClienteDTO.java
-│       │   │   │       └── ProdutoDTO.java
-│       │   │   ├── config/
-│       │   │   │   ├── ClientsConfig.java           # @EnableFeignClients
-│       │   │   │   ├── KafkaConfig.java
-│       │   │   │   └── SpringConfig.java
-│       │   │   ├── controller/
-│       │   │   │   ├── PedidoController.java
-│       │   │   │   ├── RecebimentoCallbackPagamentoController.java
-│       │   │   │   ├── dto/
-│       │   │   │   │   ├── NovoPedidoDTO.java
-│       │   │   │   │   ├── ItemPedidoDTO.java
-│       │   │   │   │   ├── DadosPagamentoDTO.java
-│       │   │   │   │   ├── AdicionarNovoPagamentoDTO.java
-│       │   │   │   │   └── RecebimentoCallbackPagamentoDTO.java
-│       │   │   │   └── mappers/
-│       │   │   │       ├── PedidoMapper.java
-│       │   │   │       └── ItemPedidoMapper.java
-│       │   │   ├── model/
-│       │   │   │   ├── Pedido.java                  # Entidade JPA
-│       │   │   │   ├── ItemPedido.java               # Entidade JPA
-│       │   │   │   ├── DadosPagamento.java
-│       │   │   │   ├── ErroResposta.java
-│       │   │   │   ├── enums/
-│       │   │   │   │   ├── StatusPedido.java
-│       │   │   │   │   └── TipoPagamento.java
-│       │   │   │   └── exception/
-│       │   │   │       ├── GlobalExceptionHandler.java
-│       │   │   │       ├── ValidationException.java
-│       │   │   │       └── ItemNaoEncontradoException.java
-│       │   │   ├── publisher/
-│       │   │   │   ├── PagamentoPublisher.java
-│       │   │   │   ├── DetalhePedidoMapper.java
-│       │   │   │   └── representation/
-│       │   │   │       ├── DetalhePedidoDTO.java
-│       │   │   │       └── DetalheItemPedidoDTO.java
-│       │   │   ├── repository/
-│       │   │   │   ├── PedidoRepository.java
-│       │   │   │   └── ItemPedidoRepository.java
-│       │   │   ├── service/
-│       │   │   │   ├── PedidoService.java
-│       │   │   │   └── AtualizacaoStatusPedidoService.java
-│       │   │   ├── subscriber/
-│       │   │   │   ├── AtualizacaoStatusPedidoSubscribe.java
-│       │   │   │   └── dto/
-│       │   │   │       └── AtualizacaoStatusPedidoDTO.java
-│       │   │   └── validator/
-│       │   │       └── PedidoValidator.java
-│       │   └── resources/
-│       │       └── application.yml
-│       └── test/
-│           └── java/com/filipecode/icompras/pedidos/
-│               └── PedidosApplicationTests.java
+├── pedidos/                        # Microsserviço de Pedidos (:8080), orquestrador
+│   ├── PedidosApplication.java
+│   ├── domain/                     # Pedido, ItemPedido, DadosCliente, DadosPagamento, StatusPedido,
+│   │                               # TipoPagamento, PedidoNaoEncontradoException
+│   ├── application/                # PedidoService, PedidoValidator, ValidationException
+│   │   └── port/                   # in/PedidoUseCase; out/PedidoRepository, ClientesGateway,
+│   │                               # ProdutosGateway, PagamentoGateway, PedidoPagoPublisher
+│   └── infrastructure/
+│       ├── web/                    # PedidoController, RecebimentoCallbackPagamentoController,
+│       │                           # PedidoWebMapper, GlobalExceptionHandler, ErroResposta, dto/
+│       ├── kafka/                  # PagamentoPublisher, AtualizacaoStatusPedidoSubscribe, dto/
+│       ├── feign/                  # ClientesClient, ProdutosClient, ClientesGatewayAdapter,
+│       │                           # ProdutosGatewayAdapter, dto/
+│       ├── pagamento/              # ServicoBancarioClient (stub)
+│       ├── persistence/            # PedidoJpaEntity, ItemPedidoJpaEntity, repositórios, PedidoRepositoryAdapter
+│       ├── representation/         # DetalhePedidoDTO, DetalheItemPedidoDTO, DetalhePedidoMapper
+│       └── config/                 # ClientsConfig, KafkaConfig, CompatibilidadeHttpConfig, CorsSemConfiguracaoProcessor
 │
 ├── faturamento/                    # Microsserviço de Faturamento (:8083)
-│   ├── pom.xml
-│   └── src/
-│       ├── main/
-│       │   ├── java/com/filipecode/icompras/faturamento/
-│       │   │   ├── FaturamentoApplication.java
-│       │   │   ├── bucket/
-│       │   │   │   ├── BucketFile.java
-│       │   │   │   └── BucketService.java           # Adapter MinIO
-│       │   │   ├── config/
-│       │   │   │   ├── BucketConfig.java
-│       │   │   │   ├── KafkaConfig.java
-│       │   │   │   └── props/
-│       │   │   │       └── MinioProps.java
-│       │   │   ├── controller/
-│       │   │   │   └── BucketController.java
-│       │   │   ├── dtos/
-│       │   │   │   ├── AtualizacaoStatusPedidoDTO.java
-│       │   │   │   └── enums/StatusPedido.java
-│       │   │   ├── mapper/
-│       │   │   │   └── PedidoMapper.java
-│       │   │   ├── model/
-│       │   │   │   ├── Pedido.java
-│       │   │   │   ├── Cliente.java
-│       │   │   │   └── ItemPedido.java
-│       │   │   ├── publisher/
-│       │   │   │   └── FaturamentoPublisher.java
-│       │   │   ├── service/
-│       │   │   │   ├── NotaFiscalService.java         # JasperReports
-│       │   │   │   └── GeradorNotaFiscalService.java
-│       │   │   └── subscribe/
-│       │   │       ├── PedidoPagoSubscribe.java
-│       │   │       └── representation/
-│       │   │           ├── DetalhePedidoDTO.java
-│       │   │           └── DetalheItemPedidoDTO.java
-│       │   └── resources/
-│       │       ├── application.yml
-│       │       └── reports/
-│       │           ├── nota-fiscal.jrxml            # Template Jasper
-│       │           ├── nota-fiscal.jasper
-│       │           └── logo.png
-│       └── test/
-│           └── java/com/filipecode/icompras/faturamento/
-│               └── FaturamentoApplicationTests.java
+│   ├── FaturamentoApplication.java
+│   ├── domain/                     # Pedido, Cliente, ItemPedido, StatusPedido
+│   ├── application/                # FaturamentoService, ArquivoService, Arquivo
+│   │   └── port/                   # in/FaturamentoUseCase, ArquivoUseCase; out/GeradorPdfNotaFiscal,
+│   │                               # ArmazenamentoArquivos, PublicadorPedidoFaturado
+│   └── infrastructure/
+│       ├── kafka/                  # PedidoPagoSubscribe, KafkaPublicadorPedidoFaturado, PedidoKafkaMapper, dto/
+│       ├── web/                    # BucketController
+│       ├── jasper/                 # JasperGeradorPdfNotaFiscal (template em src/main/resources/reports/)
+│       ├── minio/                  # MinioArmazenamentoArquivos
+│       └── config/                 # BucketConfig, MinioProps, KafkaConfig, XmlConverterConfig,
+│                                   # CompatibilidadeHttpConfig, CorsSemConfiguracaoProcessor
 │
 ├── logistica/                      # Microsserviço de Logística (:8084)
-│   ├── pom.xml
-│   └── src/
-│       ├── main/
-│       │   ├── java/com/filipecode/icompras/logistica/
-│       │   │   ├── LogisticaApplication.java
-│       │   │   ├── config/
-│       │   │   │   └── KafkaConfig.java
-│       │   │   ├── model/
-│       │   │   │   └── enums/
-│       │   │   │       ├── StatusPedido.java
-│       │   │   │       └── model/
-│       │   │   │           └── AtualizacaoEnvioPedido.java
-│       │   │   ├── publisher/
-│       │   │   │   └── EnvioPedidoPublisher.java
-│       │   │   ├── service/
-│       │   │   │   └── EnvioPedidoService.java
-│       │   │   └── subscriber/
-│       │   │       ├── FaturamentoSubscriber.java
-│       │   │       └── dtos/
-│       │   │           └── AtualizacaoFaturamentoDTO.java
-│       │   └── resources/
-│       │       └── application.yml
-│       └── test/
-│           └── java/com/filipecode/icompras/logistica/
-│               └── LogisticaApplicationTests.java
+│   ├── LogisticaApplication.java
+│   ├── domain/                     # EnvioPedido, StatusPedido
+│   ├── application/                # EnvioPedidoService
+│   │   └── port/                   # in/EnvioPedidoUseCase, out/EnvioPedidoPublisher
+│   └── infrastructure/
+│       ├── messaging/              # FaturamentoSubscriber, EnvioPedidoKafkaPublisher, dto/
+│       └── config/                 # KafkaConfig
 │
 └── icompras-servicos/              # Infraestrutura (Docker Compose)
     ├── broker/
-    │   └── docker-compose.yml       # Kafka + Zookeeper + Kafka UI
+    │   └── docker-compose.yml      # Kafka + Zookeeper + Kafka UI
     ├── database/
-    │   ├── docker-compose.yml       # PostgreSQL
-    │   └── schema.sql               # Schema manual (pedidos)
+    │   ├── docker-compose.yml      # PostgreSQL
+    │   └── schema.sql              # Schema manual (pedidos)
     ├── bucket/
-    │   └── docker-compose.yml       # MinIO
+    │   └── docker-compose.yml      # MinIO
     └── src/main/resources/
         └── application.properties
 ```
@@ -1018,7 +863,7 @@ Esta seção documenta problemas técnicos identificados no projeto. **Nenhum de
 | # | Limitação | Impacto |
 |---|---|---|
 | 1 | **Databases não são criados automaticamente.** A imagem `postgres:17.4` ignora a variável `POSTGRES_MULTIPLE_DATABASES` (convenção de imagens de terceiros). O `schema.sql` não é montado em `/docker-entrypoint-initdb.d`. | Passo **obrigatório** manual para criar os 3 databases (ver [Como Executar](#2-criar-schemas-dos-bancos-de-dados)). |
-| 2 | **Bucket MinIO `icompras.faturas` não é criado automaticamente.** O `BucketService` assume que o bucket já existe. | Se ausente, o faturamento falha ao enviar a nota fiscal. Criar via MinIO Console (`http://localhost:9001`) ou SDK. |
+| 2 | **Bucket MinIO `icompras.faturas` não é criado automaticamente.** O `MinioArmazenamentoArquivos` assume que o bucket já existe. | Se ausente, o faturamento falha ao enviar a nota fiscal. Criar via MinIO Console (`http://localhost:9001`) ou SDK. |
 | 3 | **Credenciais hardcoded no repositório** (`postgres/postgres`, `minioadmin/minioadmin123`). | Aceitável para dev local, mas precisa de externalização em produção. |
 
 ### Configuração Kafka
@@ -1036,24 +881,22 @@ Esta seção documenta problemas técnicos identificados no projeto. **Nenhum de
 | # | Limitação | Impacto |
 |---|---|---|
 | 9 | **`valorUnitario` do pedido não é revalidado** contra o preço real do produto no `produtos`. | Cliente pode enviar `valorUnitario: 0.01` e o pedido será aceito com esse valor. |
-| 10 | **Publicação de evento antes do commit do banco** em `atualizarStatusPagamento` (sem Transactional Outbox). | Possível divergência: evento publicado mas transação de banco faz rollback. |
+| 10 | **Evento publicado antes de gravar `PAGO`** em `PedidoService#atualizarStatusPagamento`, que não tem transação (sem Transactional Outbox). | Possível divergência: evento publicado e gravação no banco falha. |
 | 11 | **URL pré-assinada do MinIO expira em 1 hora**, mas é persistida em `pedidos.url_nf`. | O link fica inválido 1 hora após a geração da nota fiscal. |
-| 12 | **`urlNotaFiscal` é ignorado em `logistica`.** O serviço recebe o parâmetro mas não o utiliza. | Código morto; indica funcionalidade planejada mas não implementada. |
+| 12 | **`urlNotaFiscal` é ignorado em `logistica`.** O campo é lido em `AtualizacaoFaturamentoDTO` e não é usado. | A URL da nota não é repassada no evento de envio. |
 | 13 | **Header `apiKey` do webhook lido mas não validado.** | Endpoint de callback sem autenticação real. |
-| 14 | **Sem paginação máxima configurada** em `clientes` e `produtos`. | Clientes podem solicitar `?size=1000000` e sobrecarregar o banco. |
 
 ### Configuração e Boas Práticas
 
 | # | Limitação | Impacto |
 |---|---|---|
-| 15 | **`spring.application.name` malformado:** em `logistica` é um escalar solto (`logistica`) e em `faturamento` usa `name=faturamento` (sinal de igual). | Nomes de aplicação não são registrados corretamente em logs/métricas. |
-| 16 | **Sem actuator, OpenAPI/Swagger ou Spring Profiles.** | Sem endpoints `/actuator/health` para health checks; sem documentação interativa da API; sem separação de ambientes. |
-| 17 | **Sem locking otimista/pessimista em `pedidos`.** Entidades sem `@Version`, sem `@Lock`. | Condição de corrida em atualizações concorrentes de status do mesmo pedido. |
-| 18 | **Serviço bancário é um stub** que retorna UUID aleatório. | Não há integração real com gateway de pagamento. |
-| 19 | **`nota-fiscal.jrxml` recompilado a cada evento** (`JasperCompileManager.compileReport` no loop). | Desempenho degradado sob carga; o `.jasper` pré-compilado no repositório nunca é usado. |
-| 20 | **Sem Testcontainers.** Testes de integração dependem de PostgreSQL local rodando. | Build falha se a infraestrutura não estiver ativa; testes não são herméticos. |
-| 21 | **Cobertura de testes desigual:** apenas `clientes` e `produtos` têm testes substanciais. `pedidos`, `faturamento` e `logistica` possuem apenas `contextLoads()`. | Lógica de orquestração e mensageria sem cobertura automatizada. |
-| 22 | **Spring Boot `show-sql: true`** em todos os serviços stateful, sem condição de ambiente. | Logs verbosos em produção; risco de exposição de dados sensíveis nos logs. |
+| 14 | **`spring.application.name` malformado:** em `logistica` é um escalar solto (`logistica`) e em `faturamento` usa `name=faturamento` (sinal de igual). | Nomes de aplicação não são registrados corretamente em logs/métricas. |
+| 15 | **Sem actuator, OpenAPI/Swagger ou Spring Profiles.** | Sem endpoints `/actuator/health` para health checks; sem documentação interativa da API; sem separação de ambientes. |
+| 16 | **Sem locking otimista/pessimista em `pedidos`.** Entidades sem `@Version`, sem `@Lock`. | Condição de corrida em atualizações concorrentes de status do mesmo pedido. |
+| 17 | **Serviço bancário é um stub** que retorna UUID aleatório. | Não há integração real com gateway de pagamento. |
+| 18 | **`nota-fiscal.jrxml` recompilado a cada evento** (`JasperCompileManager.compileReport` no loop). | Desempenho degradado sob carga; o `.jasper` pré-compilado no repositório nunca é usado. |
+| 19 | **Só há testes de domínio**, nos cinco serviços. | Web, casos de uso, persistência, mensageria e integrações sem cobertura automatizada. |
+| 20 | **Spring Boot `show-sql: true`** em todos os serviços stateful, sem condição de ambiente. | Logs verbosos em produção; risco de exposição de dados sensíveis nos logs. |
 
 ---
 
