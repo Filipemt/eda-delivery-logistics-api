@@ -28,9 +28,9 @@ As mensagens são JSON em `String`. O serviço não declara os tópicos (partiç
 
 | Serviço | Relação | Referência |
 |---|---|---|
-| `pedidos` | produz o pedido pago | `pedidos/.../publisher/PagamentoPublisher#publicar` |
-| `pedidos` | consome o pedido faturado e grava status e URL | `pedidos/.../subscriber/AtualizacaoStatusPedidoSubscribe` |
-| `logistica` | consome o pedido faturado e gera o rastreio | `logistica/.../subscriber/FaturamentoSubscriber#listen` |
+| `pedidos` | produz o pedido pago | `pedidos/.../infrastructure/kafka/PagamentoPublisher#publicar` |
+| `pedidos` | consome o pedido faturado e grava status e URL | `pedidos/.../infrastructure/kafka/AtualizacaoStatusPedidoSubscribe` |
+| `logistica` | consome o pedido faturado e gera o rastreio | `logistica/.../infrastructure/messaging/FaturamentoSubscriber#listen` |
 
 Os dados de cliente e produto chegam prontos no evento, montados pelo `pedidos` (`PedidoService#prepararPublicarPedidoPago`); este serviço não consulta `clientes` nem `produtos`. Conceitos do pedido: [MODEL.md](../../../domain/pedidos/MODEL.md).
 
@@ -57,7 +57,7 @@ Os contratos são cópias em cada serviço, sem biblioteca compartilhada nem ver
 - `dataPedido` é tratada como texto e impressa como recebida. O `pedidos` a formata como `yyyy-MM-dd` (`DetalhePedidoMapper`).
 - `codigoCliente` é recebido e não é usado.
 - O `pedidos` também envia `status`, `urlNotaFiscal` e `codigoRastreio`, que são ignorados. O `status` não é conferido: o serviço fatura qualquer mensagem do tópico.
-- O `total` do item vem de `getTotal()` no record do `pedidos` (`publisher/representation/DetalheItemPedidoDTO`); a serialização desse campo foi conferida com Jackson 2.19.0 em um record equivalente, não com o `pedidos` rodando.
+- O `total` do item vem de `ItemPedido#getTotal` no `pedidos` e segue no componente `total` do record `infrastructure/representation/DetalheItemPedidoDTO`. Conferido no mapper gerado (`DetalhePedidoMapperImpl`), não com o `pedidos` rodando.
 - Nenhum campo é obrigatório na leitura.
 
 ### Saída: pedido faturado (`AtualizacaoStatusPedidoDTO`)

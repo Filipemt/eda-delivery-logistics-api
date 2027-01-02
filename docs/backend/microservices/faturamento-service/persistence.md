@@ -17,7 +17,7 @@ O único dado que o serviço grava é o PDF da nota, como objeto no MinIO:
 - Reprocessar o mesmo pedido grava sobre o mesmo nome (verificado em execução). Não há versionamento configurado pelo serviço.
 - Sem `codigo` no evento, o arquivo é `notafiscal_pedido_null.pdf`.
 - O serviço não remove objetos nem define prazo de retenção.
-- A URL não é guardada aqui; ela segue no evento. No `pedidos`, `AtualizacaoStatusPedidoService#atualizarStatus` a grava em `pedidos.url_nf` (`icompras-servicos/database/schema.sql`).
+- A URL não é guardada aqui; ela segue no evento. No `pedidos`, `PedidoService#atualizarStatus` a grava em `pedidos.url_nf` (`icompras-servicos/database/schema.sql`).
 
 O MinIO local está em `icompras-servicos/bucket/docker-compose.yml`.
 

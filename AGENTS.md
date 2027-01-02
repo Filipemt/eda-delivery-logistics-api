@@ -4,10 +4,10 @@ Sistema de pedidos de e-commerce em microsserviços. Os serviços se comunicam p
 
 ## Stack
 - Java 21, Maven (wrapper `./mvnw` em cada serviço, não há pom agregador)
-- Spring Boot 4.1.0 (`clientes`, `produtos`) e 3.5.0 (`pedidos`, `faturamento`, `logistica`)
+- Spring Boot 4.1.4 nos cinco serviços; Spring Cloud 2025.1.6 em `pedidos`
 - PostgreSQL 17.4 + Spring Data JPA, Flyway (só `clientes` e `produtos`), MapStruct, Lombok
 - Kafka, MinIO, JasperReports (`faturamento`), OpenFeign (`pedidos`)
-- Testes: JUnit 5, Mockito, Spring Boot Test, AssertJ
+- Testes: JUnit 6 (Jupiter) e AssertJ, só de domínio
 
 ## Commands
 Rode dentro da pasta do serviço (`cd <serviço>`).
@@ -16,10 +16,12 @@ Rode dentro da pasta do serviço (`cd <serviço>`).
 - Lint: não existe
 - Build: `./mvnw clean package -DskipTests`
 - Tests: `./mvnw test` | One test: `./mvnw test -Dtest=ClasseTest#metodo`
-- `clientes` e `produtos` precisam de Postgres em `localhost:5555` com os databases `icomprasclientes` e `icomprasprodutos`.
+- Os testes não precisam de infraestrutura. Para rodar, `clientes`, `produtos` e `pedidos` precisam de Postgres em `localhost:5555` com os databases `icomprasclientes`, `icomprasprodutos` e `icompraspedidos`.
 - `faturamento` só compila com JDK 21. No JDK 25 o Lombok falha.
 
 ## Structure
+Cada serviço segue a arquitetura hexagonal, com os pacotes `domain` (regras, sem framework), `application` (casos de uso e portas em `port/in` e `port/out`) e `infrastructure` (adaptadores e configuração). As decisões estão em `docs/adr/`.
+
 - `clientes/` (8082), `produtos/` (8081): CRUD com Flyway
 - `pedidos/` (8080): orquestrador, Feign, producer e consumer Kafka
 - `faturamento/` (8083): gera o PDF da nota e envia ao MinIO, sem banco
@@ -33,7 +35,7 @@ Rode dentro da pasta do serviço (`cd <serviço>`).
 - Flyway cuida do schema de `clientes` e `produtos` (`ddl-auto: none`). O schema de `pedidos` vem de `database/schema.sql`.
 - O serviço bancário é um stub. O callback de pagamento é `POST /pedidos/callback-pagamentos`.
 - Os databases não são criados sozinhos. Rode `database/schema.sql`.
-- Os testes de integração não usam Testcontainers.
+- Há só testes unitários de domínio (`src/test/java/.../domain`). Não há testes de integração.
 
 ## Documentation
 Mudou o código, atualize a doc na mesma branch. A tarefa só termina com a doc conferida.

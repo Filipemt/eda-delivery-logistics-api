@@ -23,10 +23,10 @@ Com `auto-offset-reset: earliest`, um grupo sem offset gravado lê o tópico des
 
 | Serviço | Relação |
 |---|---|
-| `faturamento` | produz o evento consumido (`faturamento/.../publisher/FaturamentoPublisher.java`, `publicar`) |
-| `pedidos` | consome o evento publicado e atualiza o pedido (`pedidos/.../subscriber/AtualizacaoStatusPedidoSubscribe.java`, `receberAtualizacao`) |
+| `faturamento` | produz o evento consumido (`faturamento/.../infrastructure/kafka/KafkaPublicadorPedidoFaturado.java`, `publicar`) |
+| `pedidos` | consome o evento publicado e atualiza o pedido (`pedidos/.../infrastructure/kafka/AtualizacaoStatusPedidoSubscribe.java`, `receberAtualizacao`) |
 
-Em `pedidos`, `AtualizacaoStatusPedidoService#atualizarStatus` grava o status recebido e, se não forem `null`, a URL da nota e o código de rastreio. Não confere o status anterior; pedido não encontrado é ignorado. O mesmo listener de `pedidos` consome também `pedidos-faturados`, em paralelo a este serviço.
+Em `pedidos`, `PedidoService#atualizarStatus` grava o status recebido e, se não forem `null`, a URL da nota e o código de rastreio. Não confere o status anterior; pedido não encontrado é ignorado. O mesmo listener de `pedidos` consome também `pedidos-faturados`, em paralelo a este serviço.
 
 O que está descrito sobre os outros serviços vem da leitura do código; eles não foram executados.
 
