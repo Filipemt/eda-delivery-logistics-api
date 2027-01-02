@@ -2,7 +2,6 @@ package com.filipecode.icompras.faturamento.application;
 
 import com.filipecode.icompras.faturamento.application.port.in.ArquivoUseCase;
 import com.filipecode.icompras.faturamento.application.port.out.ArmazenamentoArquivos;
-import com.filipecode.icompras.faturamento.application.Arquivo;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 

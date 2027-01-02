@@ -2,7 +2,6 @@ package com.filipecode.icompras.faturamento.application;
 
 import com.filipecode.icompras.faturamento.application.port.in.FaturamentoUseCase;
 import com.filipecode.icompras.faturamento.application.port.out.ArmazenamentoArquivos;
-import com.filipecode.icompras.faturamento.application.Arquivo;
 import com.filipecode.icompras.faturamento.application.port.out.GeradorPdfNotaFiscal;
 import com.filipecode.icompras.faturamento.application.port.out.PublicadorPedidoFaturado;
 import com.filipecode.icompras.faturamento.domain.Pedido;
