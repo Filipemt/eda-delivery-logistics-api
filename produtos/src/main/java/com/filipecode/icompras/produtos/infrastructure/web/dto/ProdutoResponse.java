@@ -1,4 +1,4 @@
-package com.filipecode.icompras.produtos.controller.dto;
+package com.filipecode.icompras.produtos.infrastructure.web.dto;
 
 import java.math.BigDecimal;
 

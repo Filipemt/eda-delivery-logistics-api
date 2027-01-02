@@ -1,28 +1,27 @@
-package com.filipecode.icompras.produtos.model;
+package com.filipecode.icompras.produtos.domain;
 
-import jakarta.persistence.*;
-import lombok.Data;
+import lombok.AccessLevel;
+import lombok.AllArgsConstructor;
+import lombok.Getter;
 
 import java.math.BigDecimal;
 
-@Entity
-@Table(name = "produtos")
-@Data
+@Getter
+@AllArgsConstructor(access = AccessLevel.PRIVATE)
 public class Produto {
 
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    @Column(name = "codigo")
-    private Long codigo;
-
-    @Column(name = "nome", length = 100, nullable = false)
+    private final Long codigo;
     private String nome;
-
-    @Column(name = "valor_unitario", nullable = false, precision = 16, scale = 2)
     private BigDecimal valorUnitario;
+    private boolean ativo;
 
-    @Column(name = "ativo", nullable = false)
-    private Boolean ativo = true;
+    public Produto(String nome, BigDecimal valorUnitario) {
+        this(null, nome, valorUnitario, true);
+    }
+
+    public static Produto reconstituir(Long codigo, String nome, BigDecimal valorUnitario, boolean ativo) {
+        return new Produto(codigo, nome, valorUnitario, ativo);
+    }
 
     public void atualizarDados(String nome, BigDecimal valorUnitario) {
         this.nome = nome;

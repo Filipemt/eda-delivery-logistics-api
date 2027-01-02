@@ -1,4 +1,4 @@
-package com.filipecode.icompras.produtos.exception;
+package com.filipecode.icompras.produtos.domain;
 
 public class ProdutoNaoEncontradoException extends RuntimeException {
 
