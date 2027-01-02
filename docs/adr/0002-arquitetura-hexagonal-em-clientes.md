@@ -15,8 +15,9 @@ A entidade JPA era também o modelo de negócio, o serviço dependia dos DTOs HT
 - Porta de entrada `ClienteUseCase` e porta de saída `ClienteRepository`. A aplicação não recebe DTOs HTTP.
 - `Page` e `Pageable` do Spring Data são permitidos em `application`.
 - As invariantes ficam em `Cliente`, e os DTOs mantêm Bean Validation para a resposta de erro HTTP não mudar.
-- O domínio não depende do Hibernate Validator: os critérios de `@CPF` e `@Email` são repetidos em `Cpf` e `FormatoEmail`.
-- `hibernate-validator.version` fica fixado em `9.1.0.Final`, a versão do Spring Boot 4.1.0. O Boot 4.1.4 traz a 9.1.6, e a partir de pelo menos a 9.1.3 o `@CPF` recusa o CPF só com hífen (`XXXXXXXXX-XX`), aceito pela API. `Cpf.isValido` segue o critério da 9.1.0.
+- O domínio não depende do Hibernate Validator: o critério do CPF fica em `Cpf` e o do `@Email` é repetido em `FormatoEmail`.
+- Os DTOs usam a anotação própria `@CpfValido` (`infrastructure/web`), que delega a `Cpf.isValido`, no lugar do `@CPF`. O Spring Boot 4.1.4 traz o Hibernate Validator 9.1.6, e a partir de pelo menos a 9.1.3 o `@CPF` recusa o CPF só com hífen (`XXXXXXXXX-XX`), aceito pela API.
+- Fixar o Hibernate Validator em 9.1.0.Final foi descartado: a versão é afetada pela CVE-2026-93879, corrigida na 9.1.5.
 - A criação de um `Cpf` só normaliza. O banco contém CPFs inválidos e o filtro da listagem aceita qualquer texto.
 - A reconstituição a partir do banco não valida.
 - Sem factories, domain services ou outras interfaces.
@@ -28,7 +29,7 @@ A entidade JPA era também o modelo de negócio, o serviço dependia dos DTOs HT
 - O domínio é testável sem Spring e sem banco.
 - Há duas classes para o cliente e um mapper entre elas.
 - As regras de campo estão em dois lugares (domínio e DTOs) e precisam mudar juntas.
-- `FormatoEmail` copia o critério do Hibernate Validator 9.1.0; uma atualização da biblioteca que mude esse critério não chega sozinha ao domínio.
-- O Hibernate Validator não acompanha as correções do Spring Boot. Remover a fixação exige decidir sobre o CPF só com hífen.
+- `FormatoEmail` copia o critério do Hibernate Validator 9.1; uma atualização da biblioteca que mude esse critério não chega sozinha ao domínio.
+- O critério do CPF é do projeto: correções do `@CPF` na biblioteca não chegam à API.
 - Os nomes dos atributos de `ClienteJpaEntity` fazem parte da API, pelo parâmetro `sort`.
 - Controller, serviço, persistência e subida do contexto ficam sem teste automatizado.

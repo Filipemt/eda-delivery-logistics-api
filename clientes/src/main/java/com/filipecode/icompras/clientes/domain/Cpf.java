@@ -19,8 +19,9 @@ public record Cpf(String valor) {
     }
 
     /**
-     * Mesmo critério do @CPF dos DTOs. Fica fora do construtor porque o banco contém CPFs inválidos (seed)
-     * e o filtro da listagem aceita qualquer texto.
+     * Critério usado também pelo @CpfValido dos DTOs, igual ao do @CPF do Hibernate Validator 9.1.0.
+     * Fica fora do construtor porque o banco contém CPFs inválidos (seed) e o filtro da listagem aceita
+     * qualquer texto.
      */
     public static boolean isValido(String valor) {
         if (valor == null || !FORMATO.matcher(valor).matches()) {

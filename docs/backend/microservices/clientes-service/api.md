@@ -28,7 +28,7 @@ O campo `ativo` não é exposto.
 | Campo | `POST` e `PUT` (`ClienteRequest`) | `PATCH` (`ClientePatchRequest`) |
 |---|---|---|
 | `nome` | obrigatório, não em branco, máx. 150 | opcional, máx. 150 |
-| `cpf` | obrigatório, `@CPF` | opcional, `@CPF` |
+| `cpf` | obrigatório, `@CpfValido` | opcional, `@CpfValido` |
 | `logradouro` | opcional, máx. 100 | igual |
 | `numero` | opcional, máx. 10 | igual |
 | `bairro` | opcional, máx. 100 | igual |

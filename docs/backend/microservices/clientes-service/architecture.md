@@ -19,7 +19,7 @@ Arquitetura hexagonal ([ADR 0002](../../../adr/0002-arquitetura-hexagonal-em-cli
 | `application` | `ClienteService` | Operações do cadastro, transações e verificação de CPF duplicado |
 | `application.port.in` | `ClienteUseCase` | Porta de entrada, usada pelo controller |
 | `application.port.out` | `ClienteRepository` | Porta de saída para persistência |
-| `infrastructure.web` | `ClienteController`, `ClienteWebMapper`, `GlobalExceptionHandler`, `ErroResposta` | Rotas HTTP, conversão da resposta e erros |
+| `infrastructure.web` | `ClienteController`, `ClienteWebMapper`, `CpfValido`, `CpfValidoValidator`, `GlobalExceptionHandler`, `ErroResposta` | Rotas HTTP, conversão da resposta, validação de CPF e erros |
 | `infrastructure.web.dto` | `ClienteRequest`, `ClientePatchRequest`, `ClienteResponse` | Formatos de entrada e saída; validações de campo |
 | `infrastructure.persistence` | `ClienteJpaEntity`, `ClienteJpaRepository`, `ClienteRepositoryAdapter`, `ClientePersistenceMapper`, `ClienteSpecification`, `CpfConverter` | Acesso a dados (Spring Data JPA) e filtros da listagem |
 
@@ -30,7 +30,7 @@ A dependência aponta para dentro: `infrastructure` conhece `application` e `dom
 - **`ClienteController`**: recebe as requisições em `/clientes`, aciona `@Valid` nos corpos, chama `ClienteUseCase` e define o status de sucesso.
 - **`ClienteService`**: implementa `ClienteUseCase`. `salvar`, `atualizar`, `atualizarParcial` e `deletar` são `@Transactional`; `obterPorCodigo` e `listar` não declaram transação.
 - **`Cliente`**: modelo de domínio. Valida os dados na criação e nas atualizações, com os mesmos critérios dos DTOs. `reconstituir` recria um cliente do banco sem validar.
-- **`Cpf`**: record que remove `.` e `-` do valor ao ser criado. A criação não valida; `Cpf.isValido` aplica o mesmo critério do `@CPF`.
+- **`Cpf`**: record que remove `.` e `-` do valor ao ser criado. A criação não valida; `Cpf.isValido` aplica o critério de CPF, usado pelo domínio e pelo `@CpfValido` dos DTOs (ver [ADR 0002](../../../adr/0002-arquitetura-hexagonal-em-clientes.md)).
 - **`ClienteRepositoryAdapter`**: implementa `ClienteRepository` com `ClienteJpaRepository`, convertendo entre `Cliente` e `ClienteJpaEntity`.
 - **`GlobalExceptionHandler`**: trata quatro exceções (ver [api.md](api.md#3-tratamento-de-erros)).
 
@@ -48,7 +48,6 @@ Java 21 e Spring Boot 4.1.4 (`clientes/pom.xml`):
 - `spring-boot-starter-webmvc`, `-data-jpa`, `-validation`, `-flyway`
 - `flyway-database-postgresql` e driver `postgresql`
 - MapStruct 1.6.0 e Lombok
-- Hibernate Validator fixado em 9.1.0.Final (ver [ADR 0002](../../../adr/0002-arquitetura-hexagonal-em-clientes.md))
 - `spring-boot-devtools` (runtime, opcional)
 - Testes: `spring-boot-starter-test`
 

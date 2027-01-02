@@ -1,14 +1,14 @@
 package com.filipecode.icompras.clientes.infrastructure.web.dto;
 
+import com.filipecode.icompras.clientes.infrastructure.web.CpfValido;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.Size;
-import org.hibernate.validator.constraints.br.CPF;
 
 public record ClientePatchRequest(
         @Size(max = 150, message = "Nome deve ter no máximo 150 caracteres")
         String nome,
 
-        @CPF(message = "CPF inválido")
+        @CpfValido
         String cpf,
 
         @Size(max = 100, message = "Logradouro deve ter no máximo 100 caracteres")

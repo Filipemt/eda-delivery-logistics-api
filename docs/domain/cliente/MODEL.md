@@ -19,7 +19,7 @@ Uma entidade, `Cliente`: `codigo`, `nome`, `cpf`, `logradouro`, `numero`, `bairr
 | # | Regra | Quando | Comportamento | Implementação |
 |---|---|---|---|---|
 | 1 | Nome obrigatório | criação e atualização total | `400` se ausente ou em branco | `…/domain/Cliente.java`; `…/infrastructure/web/dto/ClienteRequest.java` |
-| 2 | CPF obrigatório e válido | criação e atualização total; na parcial, só se informado | `400` se inválido (`@CPF`) | `Cliente`, `Cpf#isValido`; `ClienteRequest`, `ClientePatchRequest` |
+| 2 | CPF obrigatório e válido | criação e atualização total; na parcial, só se informado | `400` se inválido (`@CpfValido`) | `Cliente`, `Cpf#isValido`; `ClienteRequest`, `ClientePatchRequest` |
 | 3 | CPF normalizado | sempre que um `Cpf` é criado | remove `.` e `-` | `…/domain/Cpf.java` |
 | 4 | CPF único | criação; atualização quando o CPF muda | `409`; inativos também contam | `ClienteService#validarCpfUnico`, `#validarCpfUnicoSeAlterado`; `unique` em `V1` |
 | 5 | Exclusão lógica | `DELETE` | `ativo = false` | `ClienteService#deletar`, `Cliente#desativar` |
