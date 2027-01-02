@@ -16,7 +16,7 @@ A entidade JPA era também o modelo de negócio, o serviço dependia dos DTOs HT
 - `Page` e `Pageable` do Spring Data são permitidos em `application`.
 - As invariantes ficam em `Cliente`, e os DTOs mantêm Bean Validation para a resposta de erro HTTP não mudar.
 - O domínio não depende do Hibernate Validator: os critérios de `@CPF` e `@Email` são repetidos em `Cpf` e `FormatoEmail`.
-- `hibernate-validator.version` fica fixado em `9.1.0.Final`, a versão do Spring Boot 4.1.0. O Boot 4.1.4 traz a 9.1.6, em que o `@CPF` recusa o CPF só com hífen (`XXXXXXXXX-XX`), aceito pela API. `Cpf.isValido` segue o critério da 9.1.0.
+- `hibernate-validator.version` fica fixado em `9.1.0.Final`, a versão do Spring Boot 4.1.0. O Boot 4.1.4 traz a 9.1.6, e a partir de pelo menos a 9.1.3 o `@CPF` recusa o CPF só com hífen (`XXXXXXXXX-XX`), aceito pela API. `Cpf.isValido` segue o critério da 9.1.0.
 - A criação de um `Cpf` só normaliza. O banco contém CPFs inválidos e o filtro da listagem aceita qualquer texto.
 - A reconstituição a partir do banco não valida.
 - Sem factories, domain services ou outras interfaces.
