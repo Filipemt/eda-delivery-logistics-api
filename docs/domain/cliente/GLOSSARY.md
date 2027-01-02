@@ -26,5 +26,5 @@ Cadastro das pessoas para quem os pedidos são feitos. É mantido pelo microserv
 ## Observações
 
 - "Excluir" (API, `deletar`) significa desativar; o registro não é removido.
-- `Cliente` em `faturamento/.../model/Cliente.java` é outro formato: sem código e sem situação.
+- `Cliente` em `faturamento/.../domain/Cliente.java` é outro formato: sem código e sem situação.
 - `ClientesClient`, em `pedidos`, é um cliente HTTP (Feign), não o conceito de negócio.
