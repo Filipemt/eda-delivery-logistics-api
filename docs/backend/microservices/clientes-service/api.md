@@ -4,7 +4,7 @@
 
 API REST do cadastro de clientes. Base: `http://localhost:8082/clientes`. JSON na entrada e na saída. Sem autenticação ou autorização.
 
-Referências: `ClienteController`, DTOs em `controller/dto` e `GlobalExceptionHandler`.
+Referências: `ClienteController`, DTOs em `infrastructure/web/dto` e `GlobalExceptionHandler`.
 
 ### Resposta de cliente (`ClienteResponse`)
 
@@ -28,14 +28,14 @@ O campo `ativo` não é exposto.
 | Campo | `POST` e `PUT` (`ClienteRequest`) | `PATCH` (`ClientePatchRequest`) |
 |---|---|---|
 | `nome` | obrigatório, não em branco, máx. 150 | opcional, máx. 150 |
-| `cpf` | obrigatório, `@CPF` | opcional, `@CPF` |
+| `cpf` | obrigatório, `@CpfValido` | opcional, `@CpfValido` |
 | `logradouro` | opcional, máx. 100 | igual |
 | `numero` | opcional, máx. 10 | igual |
 | `bairro` | opcional, máx. 100 | igual |
 | `email` | opcional, `@Email`, máx. 150 | igual |
 | `telefone` | opcional, máx. 20 | igual |
 
-O CPF é aceito com ou sem a máscara `000.000.000-00` e é gravado só com dígitos. Espaços como separador são recusados.
+O CPF é aceito com a máscara `000.000.000-00`, só com o hífen (`000000000-00`) ou sem máscara, e é gravado só com dígitos. Espaços como separador são recusados.
 
 ## 2. Endpoints
 

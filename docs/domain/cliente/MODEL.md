@@ -18,15 +18,15 @@ Uma entidade, `Cliente`: `codigo`, `nome`, `cpf`, `logradouro`, `numero`, `bairr
 
 | # | Regra | Quando | Comportamento | Implementação |
 |---|---|---|---|---|
-| 1 | Nome obrigatório | criação e atualização total | `400` se ausente ou em branco | `…/controller/dto/ClienteRequest.java` |
-| 2 | CPF obrigatório e válido | criação e atualização total; na parcial, só se informado | `400` se inválido (`@CPF`) | `ClienteRequest`, `ClientePatchRequest` |
-| 3 | CPF normalizado | sempre que um `Cpf` é criado | remove `.` e `-` | `…/model/valueObject/Cpf.java` |
+| 1 | Nome obrigatório | criação e atualização total | `400` se ausente ou em branco | `…/domain/Cliente.java`; `…/infrastructure/web/dto/ClienteRequest.java` |
+| 2 | CPF obrigatório e válido | criação e atualização total; na parcial, só se informado | `400` se inválido (`@CpfValido`) | `Cliente`, `Cpf#isValido`; `ClienteRequest`, `ClientePatchRequest` |
+| 3 | CPF normalizado | sempre que um `Cpf` é criado | remove `.` e `-` | `…/domain/Cpf.java` |
 | 4 | CPF único | criação; atualização quando o CPF muda | `409`; inativos também contam | `ClienteService#validarCpfUnico`, `#validarCpfUnicoSeAlterado`; `unique` em `V1` |
 | 5 | Exclusão lógica | `DELETE` | `ativo = false` | `ClienteService#deletar`, `Cliente#desativar` |
-| 6 | Inativo é invisível | consulta, listagem, atualização e exclusão | `404` ou ausente da lista | `ClienteRepository#findByCodigoAndAtivoTrue`, `ClienteSpecification#clienteAtivo` |
+| 6 | Inativo é invisível | consulta, listagem, atualização e exclusão | `404` ou ausente da lista | `ClienteJpaRepository#findByCodigoAndAtivoTrue`, `ClienteSpecification#clienteAtivo` |
 | 7 | Atualização total substitui tudo | `PUT` | opcionais omitidos viram `null` | `Cliente#atualizarDados` |
 | 8 | Atualização parcial preserva omitidos | `PATCH` | só altera campos não nulos | `Cliente#atualizarDadosParciais` |
-| 9 | Tamanhos e e-mail | criação e atualizações | `400` | anotações `@Size` e `@Email` nos DTOs |
+| 9 | Tamanhos e e-mail | criação e atualizações | `400` | `Cliente`, `FormatoEmail`; anotações `@Size` e `@Email` nos DTOs |
 | 10 | Pedido exige cliente ativo | criação de pedido | `404` de `clientes` vira erro de validação | `pedidos/.../validator/PedidoValidator.java#validarCliente` |
 
 ## 5. Fluxos de negócio
@@ -88,10 +88,9 @@ Comportamentos atuais, sem juízo de qual deveria ser a regra.
 
 ## 10. Referências na implementação
 
-- `…/controller/ClienteController.java` e `…/controller/dto/`
-- `…/service/ClienteService.java`
-- `…/model/Cliente.java`, `…/model/valueObject/Cpf.java`, `CpfConverter.java`
-- `…/repository/ClienteRepository.java`, `…/specification/ClienteSpecification.java`
-- `…/exception/GlobalExceptionHandler.java`
+- `…/domain/Cliente.java`, `Cpf.java`, `FormatoEmail.java`
+- `…/application/ClienteService.java` e `…/application/port/`
+- `…/infrastructure/web/ClienteController.java`, `GlobalExceptionHandler.java` e `…/infrastructure/web/dto/`
+- `…/infrastructure/persistence/`
 - `clientes/src/main/resources/application.yml` e `db/migration/`
-- Testes em `clientes/src/test/java/com/filipecode/icompras/clientes/`
+- Testes em `clientes/src/test/java/com/filipecode/icompras/clientes/domain/`

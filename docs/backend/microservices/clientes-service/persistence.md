@@ -12,7 +12,7 @@ O database não é criado automaticamente: o comando `create database icomprascl
 
 ## 3. Entidades e tabelas
 
-Tabela `clientes` (`V1__create_cliente_table.sql`), entidade `Cliente`:
+Tabela `clientes` (`V1__create_cliente_table.sql`), entidade `ClienteJpaEntity`:
 
 | Coluna | Tipo | Restrições | Atributo |
 |---|---|---|---|
@@ -24,13 +24,15 @@ Tabela `clientes` (`V1__create_cliente_table.sql`), entidade `Cliente`:
 | `bairro` | `varchar(100)` | | `String bairro` |
 | `email` | `varchar(150)` | | `String email` |
 | `telefone` | `varchar(20)` | | `String telefone` |
-| `ativo` | `boolean` | `not null default true` | `Boolean ativo` (inicia `true`) |
+| `ativo` | `boolean` | `not null default true` | `Boolean ativo` (`Cliente` novo nasce `true`) |
+
+Os nomes dos atributos são os valores aceitos no parâmetro `sort` da listagem. `ClientePersistenceMapper` converte entre a entidade e o `Cliente` do domínio; a leitura não valida os dados.
 
 Não há relacionamentos com outras tabelas. `CpfConverter` (`autoApply = true`) grava `Cpf.valor()` e recria `Cpf` na leitura.
 
 ## 4. Repositórios
 
-`ClienteRepository` estende `JpaRepository<Cliente, Long>` e `JpaSpecificationExecutor<Cliente>`.
+A porta `ClienteRepository` (`application/port/out`) é implementada por `ClienteRepositoryAdapter`, que usa `ClienteJpaRepository`. Este estende `JpaRepository<ClienteJpaEntity, Long>` e `JpaSpecificationExecutor<ClienteJpaEntity>`.
 
 ## 5. Consultas e operações relevantes
 
